@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Aetherion / Wayfinding Lab</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #090f19;
+      color: #eef5ff;
+      font: 15px system-ui;
+      margin: 0;
+    }
+    main {
+      max-width: 1050px;
+      margin: auto;
+      padding: 22px;
+    }
+    header,
+    .line,
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+    }
+    header {
+      font: bold 12px monospace;
+      letter-spacing: 1px;
+      color: #63ffce;
+    }
+    small {
+      color: #a1b4ca;
+    }
+    h1 {
+      font-size: clamp(26px, 4vw, 40px);
+      letter-spacing: -1.6px;
+      margin: 24px 0;
+    }
+    article {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+    }
+    section {
+      background: #111d2c;
+      padding: 15px;
+      border: 1px solid #26364a;
+      border-radius: 18px;
+    }
+    button,
+    select,
+    a {
+      font: inherit;
+      color: inherit;
+      background: #213247;
+      border: 0;
+      padding: 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    button:hover,
+    button.on {
+      background: #64ffcd;
+      color: #092520;
+    }
+    svg {
+      width: 100%;
+      display: block;
+    }
+    g {
+      cursor: pointer;
+    }
+    b {
+      color: #64ffcd;
+    }
+    em {
+      color: #ff936a;
+      font-style: normal;
+    }
+    table {
+      width: 100%;
+      text-align: right;
+      line-height: 2;
+      font-variant-numeric: tabular-nums;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    p {
+      line-height: 1.6;
+    }
+    #caption {
+      display: none;
+    }
+    nav > * {
+      flex: 1;
+    }
+    #scene {
+      margin: 12px 0;
+    }
+    body.movie main {
+      padding: 20px;
+    }
+    body.movie article {
+      display: block;
+    }
+    .movie .extra,
+    .movie aside,
+    .movie footer,
+    .movie nav,
+    .movie #hint,
+    .movie select {
+      display: none;
+    }
+    .movie h1 {
+      font-size: 32px;
+      line-height: 1.2;
+      margin: 18px 0;
+    }
+    .movie #caption {
+      display: block;
+      font-size: 23px;
+      font-weight: 700;
+      margin: 16px 0 0;
+      line-height: 1.4;
+    }
+    .movie #map {
+      height: 327px;
+    }
+    .movie #scene {
+      height: 158px;
+      margin: 10px auto 0;
+    }
+    .movie section {
+      padding: 12px;
+    }
+    .movie #legend {
+      font-size: 15px;
+    }
+    @media (max-width: 780px) {
+      article {
+        display: block;
+      }
+      aside {
+        margin-top: 14px;
+      }
+      main {
+        padding: 12px;
+      }
+      section {
+        padding: 10px;
+      }
+      body {
+        font-size: 13px;
+      }
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse at 24% 0%, #183048, transparent 60%), #090f19;
+    }
+    section {
+      box-shadow: 0 14px 40px #0002;
+    }
+    #map g:focus-visible circle {
+      stroke: #ffcf78;
+      stroke-width: 4;
+    }
+    button,
+    select,
+    a {
+      min-height: 40px;
+    }
+    #list,
+    .downloads {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .downloads {
+      margin-top: 14px;
+    }
+    .downloads a {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+    }
+    #differentRun {
+      margin-top: 8px;
+      width: 100%;
+    }
+    #review {
+      border-top: 1px solid #314459;
+      padding-top: 14px;
+    }
+    #review summary {
+      cursor: pointer;
+      color: #64ffcd;
+    }
+    #stats tr {
+      border-bottom: 1px solid #26364a;
+    }
+    table {
+      border-collapse: collapse;
+    }
+    #stats td {
+      padding: 5px 0;
+    }
+    #scene {
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    #hint {
+      font-size: 0.9em;
+      color: #b2c3d7;
+    }
+    #lot {
+      white-space: nowrap;
+    }
+    .movie .extra {
+      display: none;
+    }
+    @media (max-width: 480px) {
+      select {
+        padding: 4px;
+        max-width: 32%;
+      }
+      nav {
+        flex-wrap: wrap;
+      }
+      nav button {
+        white-space: nowrap;
+      }
+      header {
+        letter-spacing: 0;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      ◢ AETHERION　/　LAB 01 <a class="extra" href="/">마지막 300m ↗</a> <a class="extra" href="/studio">3D 스튜디오 ↗</a> <small>합성 실험 · SIMULATION</small>
+    </header>
+    <h1>안내판 5개로<br />출구를 찾을 수 있을까요?</h1>
+    <article>
+      <section>
+        <div class="line">
+          <strong id="lot"></strong
+          ><select aria-label="주차장" id="site"></select
+          ><select aria-label="이동 조건" id="mode">
+            <option>기본</option>
+            <option>한 장 가림</option>
+            <option>탐색 우선</option>
+          </select>
+        </div>
+        <div class="extra line">
+          <button onclick="stepTrial(-1)" aria-label="이전 회차">←</button
+          ><small id="trialSummary"></small
+          ><button onclick="stepTrial(1)" aria-label="다음 회차">→</button>
+        </div>
+        <svg id="map" viewBox="0 0 420 344"></svg>
+        <div class="line" id="legend"></div>
+        <div id="scene"></div>
+        <div id="caption"></div>
+        <nav id="move"></nav>
+        <p id="hint"></p>
+      </section>
+      <aside>
+        <section>
+          <nav id="plans"></nav>
+          <p>
+            표지를 선택한 뒤 빈 교차점을 누르면 한 장을 옮깁니다. 같은 100회
+            조건으로 즉시 다시 계산합니다.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>배치</th>
+                <th>미도달</th>
+                <th>오회전</th>
+                <th>추가 m</th>
+              </tr>
+            </thead>
+            <tbody aria-live="polite" id="stats"></tbody>
+          </table>
+          <p><small>24회 이동 제한 · 추가 거리는 도착한 경우만 집계</small></p>
+          <nav>
+            <button onclick="replay()">다시 보기</button
+            ><button onclick="fail()">실패 경로</button
+            ><button onclick="resetLab()">초기화</button>
+          </nav>
+          <button hidden id="differentRun" onclick="different()">
+            경로가 달라진 사례 보기
+          </button>
+          <p id="info"></p>
+          <div id="list"></div>
+          <div class="downloads">
+            <button onclick="savePlan()">현재 배치 JSON ↓</button
+            ><a href="output/results.json" download>전체 원본 ↓</a>
+          </div>
+          <details id="review">
+            <summary>검증용 주차장 10곳 비교</summary>
+            <p>미도달률 · 현재 조건 · 각 100회</p>
+            <table>
+              <thead>
+                <tr>
+                  <th>도면</th>
+                  <th>등간격</th>
+                  <th>갈림길</th>
+                  <th>최적화</th>
+                </tr>
+              </thead>
+              <tbody id="bench"></tbody>
+            </table>
+            <p id="control"></p>
+            <small
+              >원본 배치 기준입니다. 최적화는 갈림길의 안내 범위를 넓힙니다.
+              실제 이용자나 대피 성능을 예측하지 않습니다.</small
+            >
+          </details>
+        </section>
+      </aside>
+    </article>
+    <footer>
+      <p>
+        직접 찾기에서는 지도를 숨깁니다. 북쪽을 바라보며 방향 버튼으로
+        이동하세요. 표지의 화살표는 출구로 향하는 다음 통로를 가리킵니다.
+      </p>
+      <button onclick="blind=!blind;pos=24;draw()">
+        직접 찾기 / 지도 전환
+      </button>
+    </footer>
+  </main>
+  <script src="simulate.js"></script>
+  <script>
+    let data,
+      a,
+      s,
+      plan = 2,
+      pos = 24,
+      pick = -1,
+      trial = 3,
+      blind = false,
+      edit = null,
+      timer;
+    const names = ["등간격", "갈림길", "최적화"],
+      mint = "#64ffcd",
+      orange = "#ff936a",
+      X = (i) => 40 + (i % 6) * 68,
+      Y = (i) => 36 + Math.floor(i / 6) * 68,
+      D = (i) => ({ "-6": "↑", 6: "↓", 1: "→", "-1": "←" })[a.arrow[i] - i],
+      row = (k) => a.rows[mode.selectedIndex * 3 + k],
+      hidden = (i) => mode.selectedIndex == 1 && s[trial % 5] == i;
+    fetch("output/results.json")
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then((d) => {
+        if (!d[25]?.controls?.length) throw Error();
+        data = d;
+        site.innerHTML = d
+          .map(
+            (_, i) =>
+              "<option> P" + String(i + 1).padStart(2, "0") + "</option>",
+          )
+          .join("");
+        site.selectedIndex = 25;
+        site.onchange = () => resetLab();
+        mode.onchange = refresh;
+        resetLab();
+      })
+      .catch(
+        () =>
+          (document.querySelector("article").textContent =
+            "실험 데이터를 불러오지 못했습니다. python lab.py 실행 후 python serve.py로 열어 주세요."),
+      );
+    // Keep the placement and rule fixed while inspecting paired trials.
+    function stepTrial(delta) {
+      clearInterval(timer);
+      trial = (trial + delta + 100) % 100;
+      draw();
+    }
+    function savePlan() {
+      const report = {
+        synthetic: true,
+        garage: site.selectedIndex + 1,
+        rule: mode.value,
+        baseline: names[plan],
+        original: a.layouts[plan],
+        signs: s.map((node) => ({
+          node,
+          to: a.arrow[node],
+          direction: D(node),
+          text: "EXIT",
+        })),
+        originalResults: row(plan),
+        currentResults: edit || row(plan),
+      };
+      const link = document.createElement("a");
+      link.download = "wayfinding-P" + report.garage + ".json";
+      link.href = URL.createObjectURL(
+        new Blob([JSON.stringify(report)], { type: "application/json" }),
+      );
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+    function benchmark() {
+      const group = data.slice(20);
+      const rows = group.map((d) =>
+        d.rows
+          .slice(mode.selectedIndex * 3, mode.selectedIndex * 3 + 3)
+          .map((r) => r.miss),
+      );
+      rows.push(
+        [0, 1, 2].map(
+          (k) => rows.reduce((sum, r) => sum + r[k], 0) / group.length,
+        ),
+      );
+      bench.innerHTML = rows
+        .map(
+          (r, i) =>
+            `<tr><td>${i === 10 ? "평균" : "P" + (21 + i)}</td>${r.map((n) => `<td>${n}%</td>`).join("")}</tr>`,
+        )
+        .join("");
+      const controls = group.flatMap((d) => d.controls);
+      control.textContent =
+        mode.selectedIndex === 0
+          ? "무작위 200개 배치 평균 " +
+            (
+              controls.reduce((sum, c) => sum + c.miss, 0) / controls.length
+            ).toFixed(1) +
+            "%"
+          : "";
+    }
+    function resetLab(k = plan) {
+      clearInterval(timer);
+      plan = k;
+      a = data[site.selectedIndex];
+      s = a.layouts[k].slice();
+      pos = 24;
+      pick = -1;
+      trial = site.selectedIndex == 25 ? 2 : 0;
+      edit = null;
+      blind = false;
+      draw();
+    }
+    function tap(i) {
+      if (s.includes(i)) pick = i;
+      else if (pick >= 0 && i != 5) {
+        s[s.indexOf(pick)] = i;
+        pick = -1;
+        return refresh();
+      }
+      draw();
+    }
+    function refresh() {
+      clearInterval(timer);
+      pick = -1;
+      edit = s.every((id, i) => id === a.layouts[plan][i])
+        ? null
+        : simulate(a, s, mode.selectedIndex);
+      draw();
+    }
+    function different() {
+      clearInterval(timer);
+      const changed = edit.runs.findIndex(
+        (r, i) => r[0].join() !== row(plan).runs[i][0].join(),
+      );
+      if (changed < 0) {
+        info.textContent = "100회 모두 경로가 같습니다.";
+        return;
+      }
+      trial = changed;
+      draw();
+    }
+    function comparison() {
+      const base = row(plan);
+      const metrics = (r) => [
+        r.miss + "%",
+        r.wrong.toFixed(2),
+        r.extra?.toFixed(1) ?? "—",
+      ];
+      const diff = ["miss", "wrong", "extra"].map((key, i) => {
+        if (edit[key] == null || base[key] == null) return "—";
+        const n = Number((edit[key] - base[key]).toFixed([0, 2, 1][i]));
+        const tag = n < 0 ? "b" : n > 0 ? "em" : "span";
+        return `<${tag}>${n > 0 ? "+" : ""}${n}${i === 0 ? "%p" : ""}</${tag}>`;
+      });
+      return [
+        ["<em>원본</em>", ...metrics(base)],
+        ["<b>수정안</b>", ...metrics(edit)],
+        ["증감", ...diff],
+      ]
+        .map((cells) => "<tr><td>" + cells.join("</td><td>") + "</td></tr>")
+        .join("");
+    }
+    function draw(n = 30) {
+      benchmark();
+      trialSummary.textContent =
+        "회차 " +
+        (trial + 1) +
+        " / 100 · " +
+        names[plan] +
+        (edit ? " 수정안" : "");
+      lot.textContent =
+        "B1 / P" + (site.selectedIndex + 1) + "　#" + (trial + 1);
+      let h = "",
+        g = a.graph;
+      for (let i = 0; i < 30; i++)
+        for (let j of g[i])
+          if (i < j)
+            h +=
+              '<path d="M' +
+              X(i) +
+              " " +
+              Y(i) +
+              " L" +
+              X(j) +
+              " " +
+              Y(j) +
+              '" stroke="#293c50" stroke-width="34" stroke-linecap="round"/>';
+      for (let i of a.pillars)
+        h +=
+          '<rect x="' +
+          (X(i) + 15) +
+          '" y="' +
+          (Y(i) - 22) +
+          '" width="10" height="16" fill="#8492a4"/>';
+      for (let k of edit ? [0, 2] : plan == 1 ? [0, 2, 1] : [0, 2]) {
+        let path = (edit ? (k ? edit : row(plan)) : row(k)).runs[
+            trial
+          ][0].slice(0, n),
+          c = k == 1 ? "#e5b4ff" : k ? mint : orange,
+          o = k === 1 ? 0 : k ? 5 : -5;
+        h +=
+          '<g transform="translate(' +
+          o +
+          " " +
+          o +
+          ')"><polyline points="' +
+          path.map((i) => X(i) + "," + Y(i)).join(" ") +
+          '" fill="none" stroke="' +
+          c +
+          '" stroke-width="4" stroke-linejoin="round" ' +
+          (k ? "" : 'stroke-dasharray="7 4"') +
+          '/><circle cx="' +
+          X(path.at(-1)) +
+          '" cy="' +
+          Y(path.at(-1)) +
+          '" r="7" fill="' +
+          c +
+          '"/></g>';
+      }
+      for (let i = 0; i < 30; i++) {
+        let sign = s.includes(i);
+        h +=
+          `<g tabindex="0" role="button" aria-label="${i}번 ${sign ? "표지" : i === 5 ? "출구" : "지점"}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();tap(${i})}" onclick="tap(` +
+          i +
+          ')" transform="translate(' +
+          X(i) +
+          " " +
+          Y(i) +
+          ')"><circle r="16" fill="' +
+          (sign
+            ? hidden(i)
+              ? "#637083"
+              : pick == i
+                ? "#fff"
+                : mint
+            : "#101a29cc") +
+          '" stroke="' +
+          (pos == i ? "white" : "#52677a") +
+          '" stroke-width="' +
+          (pos == i ? 3 : 1) +
+          '"/><text text-anchor="middle" y="5" font-family="monospace" font-weight="bold" font-size="' +
+          (sign ? 18 : 11) +
+          '" fill="' +
+          (sign ? "#091721" : "white") +
+          '">' +
+          (sign ? (hidden(i) ? "×" : D(i)) : i == 5 ? "EXIT" : i) +
+          "</text></g>";
+      }
+      map.innerHTML = h;
+      map.style.display = blind ? "none" : "block";
+      legend.innerHTML = blind
+        ? "직접 찾기 · 북쪽 시야"
+        : "<em>┄ 등간격</em><small>원본 경로 · 출발 24</small><b>━ 최적화</b>";
+      if (edit && !blind) {
+        const label = (r) =>
+          r[2] == null ? "미도달" : (r[0].length - 1) * 8 + "m";
+        legend.innerHTML = `<em>┄ 원본 ${label(row(plan).runs[trial])}</em><small>#${trial + 1}</small><b>━ 수정 ${label(edit.runs[trial])}</b>`;
+      }
+      if (!edit && plan == 1 && !blind)
+        legend.children[1].innerHTML =
+          '<span style="color:#e5b4ff">갈림길</span>';
+      document.querySelector("aside").style.display = blind ? "none" : "";
+      let visible =
+        s.includes(pos) && !hidden(pos)
+          ? pos
+          : s.find((i) => !hidden(i) && a.view[i].includes(pos));
+      scene.innerHTML = corridor(visible);
+      move.innerHTML = [
+        [-1, "← 서"],
+        [-6, "↑ 북"],
+        [6, "↓ 남"],
+        [1, "→ 동"],
+      ]
+        .map(([d, l]) =>
+          g[pos].includes(pos + d)
+            ? '<button onclick="pos+=' + d + ';draw()">' + l + "</button>"
+            : "",
+        )
+        .join("");
+      hint.textContent =
+        pos == 5
+          ? "출구 도착!"
+          : "현재 " +
+            pos +
+            " · 흰 원은 내 위치, 회색 막대는 시야를 막는 기둥입니다.";
+      plans.innerHTML = names
+        .map(
+          (l, i) =>
+            '<button class="' +
+            (i == plan ? "on" : "") +
+            '" onclick="resetLab(' +
+            i +
+            ')">' +
+            l +
+            "</button>",
+        )
+        .join("");
+      document.getElementById("differentRun").hidden = !edit;
+      stats.innerHTML = edit
+        ? comparison()
+        : names
+            .map(
+              (l, i) =>
+                "<tr><td>" +
+                l +
+                "</td><td>" +
+                row(i).miss +
+                "%</td><td>" +
+                row(i).wrong +
+                "</td><td>" +
+                (row(i).extra?.toFixed(1) ?? "—") +
+                "</td></tr>",
+            )
+            .join("");
+      info.textContent =
+        names[plan] +
+        (edit ? " 수정안 · 100회 재계산" : " 설치안") +
+        " / " +
+        (pick >= 0 ? pick + "번 이동 중" : "5개");
+      list.innerHTML = s
+        .map(
+          (i) =>
+            '<button onclick="tap(' +
+            i +
+            ')">' +
+            i +
+            " " +
+            D(i) +
+            " EXIT" +
+            (hidden(i) ? " ×" : "") +
+            "</button>",
+        )
+        .join(" ");
+    }
+    function corridor(v) {
+      let open = (d) => a.graph[pos].includes(pos + d);
+      return `<svg viewBox="0 0 420 156"><defs><linearGradient id="f" x2="0" y2="1"><stop stop-color="#202c39"/><stop offset="1" stop-color="#526478"/></linearGradient></defs>
+ <rect width="420" height="156" fill="#09111c"/><path fill="url(#f)" d="M0 156V95H420V156Z"/><path fill="#304152" d="M0 0H420L255 59H165Z"/>
+ <path stroke="#cedeec" stroke-width="4" d="M46 8H374M112 33H308M160 52H260"/>
+ ${open(-6) ? "" : '<rect x="152" y="54" width="116" height="47" fill="#526176"/>'}
+ ${[0, 1].map((i) => `<g transform="${i ? "translate(420) scale(-1 1)" : ""}">${open(i ? 1 : -1) ? "" : '<path fill="#384b5e" d="M0 0L166 56V99L0 156Z"/>'}<path fill="#677789" d="M80 27L116 40V117L80 129Z"/><path fill="#ffb450" d="M80 70L116 71V88L80 91Z"/><path fill="#263548" d="M116 40L131 43V112L116 117Z"/><path stroke="#edf3ff" stroke-width="2" d="M133 156L195 100"/></g>`).join("")}
+ <path stroke="#ffce6c" stroke-width="2" stroke-dasharray="7 5" d="M210 103V156"/>
+ <path stroke="#90a4b6" opacity=".55" d="M162 119H258M145 139H275"/>
+ ${[0, 1]
+   .map(
+     (
+       side,
+     ) => `<g transform="translate(${side ? 340 : 80} 0) scale(${side ? -1 : 1} 1)">
+ <path d="M0 28V129L-7 126V30" fill="#394959"/>
+ <path d="M0 92L36 89V94L0 98" fill="#161e29"/>
+ <text x="${side ? -30 : 6}" y="61" transform="scale(${side ? -1 : 1} 1)" font-size="13" font-weight="bold" fill="#fff">B1</text>
+ </g>`,
+   )
+   .join("")}
+ <rect x="8" y="8" width="76" height="20" rx="5" fill="#0f2034"/>
+ <text x="16" y="22" font-size="11" fill="#b6d1ee">N ↑　${String(pos).padStart(2, "0")}</text>
+ <text fill="white" x="10" y="145" font-size="12">${open(6) ? "↓ 남쪽 통로" : ""}</text>
+ ${pos == 5 || v != null ? `<rect x="144" y="32" width="132" height="42" rx="4" fill="#064c41" stroke="#64ffcd"/><text x="210" y="61" text-anchor="middle" fill="white" font-size="23" font-weight="bold">EXIT ${pos == 5 ? "✓" : D(pos)}</text>` : ""}
+ ${pos !== 5 && v != null && v !== pos ? `<text x="210" y="90" text-anchor="middle" font-size="12" fill="white">${v}번 표지 방향</text>` : ""}</svg>`;
+    }
+    function replay() {
+      clearInterval(timer);
+      let i = 1;
+      timer = setInterval(() => {
+        draw(i++);
+        if (i > 25) clearInterval(timer);
+      }, 250);
+    }
+    function fail() {
+      let j = (edit || row(plan)).runs.findIndex((r) => r[2] == null);
+      if (j < 0) {
+        info.textContent = "미도달 사례 없음";
+        return;
+      }
+      trial = j;
+      draw(1);
+      replay();
+      info.textContent =
+        names[plan] + " 실패 · " + (edit || row(plan)).runs[j][0].join(" → ");
+    }
+  </script>
+</html>
