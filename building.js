@@ -1,5 +1,11 @@
+import {
+  accessibleRoute,
+  defaultDesk,
+  itinerary,
+  transferKey,
+} from "./mobility.js";
 import * as T from "./three.module.min.js";
-import { network, route } from "./building-core.js";
+import { network } from "./building-core.js";
 import { length } from "./geometry.js";
 const $ = (id) => document.getElementById(id),
   map = $("plan"),
@@ -303,15 +309,76 @@ function pause() {
   frame = null;
   $("play").textContent = "▶ 경로 재생";
 }
+function profile() {
+  return {
+    width: +$("width").value,
+    door: +$("door").value,
+    sill: +$("sill").value,
+    turn: +$("turn").value,
+    slope: +$("slope").value,
+    outage: $("outage").checked,
+  };
+}
+function deskInfo() {
+  const index = +$("desk").value;
+  const before =
+    result.steps.slice(0, index).filter((e) => e.kind === "walk").length *
+    g.step;
+  $("deskInfo").textContent =
+    basename(result.path[index]) +
+    " · 접수 전 " +
+    before +
+    "m / 후 " +
+    (result.walk - before) +
+    "m";
+}
+$("desk").oninput = () => {
+  pause();
+  deskInfo();
+  seek(+$("desk").value / result.steps.length);
+};
+$("transfer").onclick = () => {
+  if (!result || loading) return;
+  try {
+    const trip = itinerary(
+      g,
+      result,
+      +$("desk").value,
+      profile(),
+      source.includes("합성"),
+    );
+    sessionStorage.setItem(transferKey, JSON.stringify(trip));
+    location.assign("/arrival#ifc");
+  } catch (e) {
+    message(e.message);
+  }
+};
+for (const id of ["width", "door", "sill", "turn", "slope", "outage"])
+  $(id).onchange = () => {
+    if (g && !loading) update();
+  };
 function update() {
   pause();
   progress = 0;
   $("move").value = 0;
-  result = route(g, first, last, $("policy").value);
+  const rules = profile();
+  result = accessibleRoute(g, first, last, $("policy").value, rules);
+  $("transfer").disabled = $("desk").disabled = !result;
+  if (result) {
+    $("desk").max = result.steps.length;
+    $("desk").value = defaultDesk(result);
+    deskInfo();
+  } else $("deskInfo").textContent = "경로 없음 · 전송 불가";
   message(
     result
       ? ""
-      : "연결 경로가 없습니다. 층간 연결 또는 이동 수단을 확인하세요.",
+      : rules.width && rules.door < rules.width
+        ? "가정한 문폭이 필요한 통로 폭보다 좁습니다."
+        : rules.width && rules.slope > 8
+          ? "가정한 경사가 모형의 8% 한도를 초과합니다."
+          : rules.width && rules.sill > 20
+            ? "가정한 문턱이 모형의 20 mm 한도를 초과합니다."
+            : "현재 격자와 조건에서 연결 경로가 없습니다. 층간 연결을 확인하거나 더 촘촘한 격자로 다시 계산하세요. 격자 변경 시 수동 편집이 초기화됩니다.",
   );
   $("play").disabled = $("move").disabled = $("save").disabled = !result;
   $("summary").innerHTML = [
@@ -427,6 +494,7 @@ async function load(file) {
   if (loading) return;
   loading = true;
   $("busy").hidden = false;
+  $("accessPanel").inert = true;
   document.querySelector("article").inert = true;
   $("save").disabled = true;
   try {
@@ -462,6 +530,7 @@ async function load(file) {
   } finally {
     loading = false;
     $("busy").hidden = true;
+    $("accessPanel").inert = false;
     document.querySelector("article").inert = !g;
     $("save").disabled = !result;
     $("file").value = "";
@@ -510,6 +579,12 @@ $("grid").onchange = () => {
   }
 };
 $("demo").onclick = () => {
+  $("width").value = 0;
+  $("turn").value = 0;
+  $("slope").value = 0;
+  $("sill").value = 0;
+  $("door").value = 1.3;
+  $("outage").checked = false;
   $("grid").value = 1;
   load();
 };
@@ -565,6 +640,8 @@ $("save").onclick = () => {
     units: "m",
     axis: "local x right, z down, level index",
     policy: $("policy").value,
+    profile: profile(),
+    deskStep: +$("desk").value,
     walk: result.walk,
     cost: result.cost,
     path: result.path.map((i) => [...coord(i), g.nodes[i].f + 1]),

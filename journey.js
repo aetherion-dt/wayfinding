@@ -71,6 +71,36 @@ export function dispatch(ready, seats, period, phase) {
     used++;
   }
 }
+// A building import replaces all walks and transfers, not just the first distance.
+export function legsFor(cfg) {
+  if (cfg.trip) return cfg.trip.legs;
+  return [
+    { kind: "walk", metres: cfg.distance, before: true, label: "주차면 → A홀" },
+    { kind: "lift", ride: 18, before: true, label: "A 승강기 · B2 → 1F" },
+    { kind: "walk", metres: 32, before: true, label: "로비 → 접수" },
+    { kind: "walk", metres: 32, before: false, label: "게이트 → B홀" },
+    { kind: "lift", ride: 35, before: false, label: "B 승강기 · 1F → 8F" },
+    { kind: "walk", metres: 116, before: false, label: "8층 → 회의실" },
+  ];
+}
+export function legSeconds(leg, speed) {
+  if (leg.kind === "walk") return leg.metres / speed;
+  if (leg.kind === "stairs") return leg.rise / 0.32 + leg.offset / speed;
+  return leg.ride ?? 10 + leg.rise / 1.5 + leg.offset / speed;
+}
+export function board(group, leg, policy, cfg) {
+  const split = !leg.before && policy === "split";
+  const units = cfg.units ?? 1;
+  const seats =
+    Math.floor((leg.before ? 8 : 6) / units) * (leg.before || split ? 1 : 2);
+  dispatch(
+    group,
+    seats,
+    leg.before ? 60 : split ? 45 : 90,
+    leg.before ? 15 : 30,
+  );
+}
+
 export function run(people, policy, cfg) {
   const cases = people.map((p) => ({ ...p, t: p.time, events: [] }));
   function add(v, key, label, duration, from, to = from) {
@@ -86,52 +116,64 @@ export function run(people, policy, cfg) {
       .filter((e) => e.key === "liftWait")
       .reduce((sum, e) => sum + e.end - e.start, 0);
   }
-  for (const v of cases)
-    add(v, "walk", "주차면 → A홀", cfg.distance / v.speed, 0, 1);
-  dispatch(cases, 8, 60, 15);
-  for (const v of cases) {
-    add(v, "liftWait", "A 승강기 대기", v.departure - v.t, 1);
-    add(v, "ride", "A 승강기 · B2 → 1F", 18, 1, 2);
-    add(v, "walk", "로비 → 접수", 32 / v.speed, 2, 3);
+  const legs = legsFor(cfg);
+  const gate = legs.filter((l) => l.before).length;
+  function advance(group, i) {
+    const leg = legs[i];
+    const name =
+      leg.label ??
+      "L" +
+        leg.from +
+        (leg.kind === "walk"
+          ? " · " + leg.metres + " m"
+          : " → L" + leg.to + (leg.kind === "lift" ? " 승강기" : " 계단"));
+    if (leg.kind === "lift") board(group, leg, policy, cfg);
+    for (const v of group) {
+      if (leg.kind === "lift")
+        add(
+          v,
+          "liftWait",
+          leg.before ? "A 승강기 대기" : "B 승강기 대기",
+          v.departure - v.t,
+          i,
+        );
+      add(
+        v,
+        leg.kind === "lift" ? "ride" : leg.kind,
+        name,
+        legSeconds(leg, v.speed),
+        i,
+        i + 1,
+      );
+    }
   }
+  for (let i = 0; i < gate; i++) advance(cases, i);
   const desks = [0, 0, 0],
     admitted = [];
   for (const v of [...cases].sort((a, b) => a.t - b.t || a.id - b.id)) {
     if (policy !== "desk" && v.access === "approved")
-      add(v, "check", "사전 승인 QR 확인", 8, 3);
+      add(v, "check", "사전 승인 QR 확인", 8, gate);
     else {
       const i = desks.indexOf(Math.min(...desks));
-      add(v, "deskWait", "접수 창구 대기", Math.max(0, desks[i] - v.t), 3);
-      add(v, "check", "방문 권한 확인", v.check, 3);
+      add(v, "deskWait", "접수 창구 대기", Math.max(0, desks[i] - v.t), gate);
+      add(v, "check", "방문 권한 확인", v.check, gate);
       desks[i] = v.t;
       if (v.access === "denied") {
         finish(v, "denied");
         continue;
       }
       if (v.access === "host") {
-        add(v, "reply", "담당자 승인 대기", Math.min(v.reply, 180), 3);
+        add(v, "reply", "담당자 승인 대기", Math.min(v.reply, 180), gate);
         if (v.reply > 180) {
           finish(v, "timeout");
           continue;
         }
       }
     }
-    add(v, "walk", "게이트 → B홀", 32 / v.speed, 3, 4);
     admitted.push(v);
   }
-  // Both schedules carry 12 people per 90 seconds; only dispatch offsets differ.
-  dispatch(
-    admitted,
-    policy === "split" ? 6 : 12,
-    policy === "split" ? 45 : 90,
-    30,
-  );
-  for (const v of admitted) {
-    add(v, "liftWait", "B 승강기 대기", v.departure - v.t, 4);
-    add(v, "ride", "B 승강기 · 1F → 8F", 35, 4, 5);
-    add(v, "walk", "8층 → 회의실", 116 / v.speed, 5, 6);
-    finish(v);
-  }
+  for (let i = gate; i < legs.length; i++) advance(admitted, i);
+  for (const v of admitted) finish(v);
   return cases;
 }
 export function summarize(rows) {

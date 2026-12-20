@@ -235,10 +235,41 @@
         margin: 10px;
       }
     }
+    #accessPanel {
+      margin: 12px 0;
+      padding: 14px 18px;
+    }
+    #accessPanel label {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      font-size: 13px;
+    }
+    #accessPanel nav {
+      margin: 0;
+    }
+    #accessPanel small {
+      display: block;
+      margin-top: 10px;
+    }
+    #desk {
+      accent-color: #64efd0;
+      flex: 1;
+      min-width: 90px;
+    }
+    #transfer {
+      background: #6ae6c8;
+      color: #102c38;
+      font-weight: bold;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
   </style>
   <header>
-    <span><b>◢</b> AETHERION　/　WAYFINDING</span
-    ><a href="/">마지막 300m ↗</a><a href="/studio">단층 3D 스튜디오 ↗</a>
+    <span><b>◢</b> AETHERION　/　WAYFINDING</span><a href="/">마지막 300m ↗</a
+    ><a href="/studio">단층 3D 스튜디오 ↗</a>
   </header>
   <main>
     <div class="row">
@@ -256,6 +287,63 @@
     </div>
     <div id="busy" role="status">IFC 구성 요소 분석 중…</div>
     <div id="message" role="alert"></div>
+    <section id="accessPanel">
+      <nav>
+        <label
+          >경로 조건<select id="width">
+            <option value="0">일반</option>
+            <option value="0.9">무단차 · 폭 0.9 m</option>
+            <option value="1.2">무단차 · 폭 1.2 m</option>
+          </select></label
+        >
+        <label
+          >최소 문폭<select id="door">
+            <option value="0.8">80 cm</option>
+            <option value="0.95">95 cm</option>
+            <option value="1.3" selected>130 cm</option>
+          </select></label
+        >
+        <label
+          >최대 문턱<select id="sill">
+            <option value="0">0 mm</option>
+            <option value="15">15 mm</option>
+            <option value="35">35 mm</option>
+          </select></label
+        >
+        <label
+          >최대 경사<select id="slope">
+            <option value="0">0%</option>
+            <option value="5">5%</option>
+            <option value="10">10%</option>
+          </select></label
+        >
+        <label
+          >회전 지름<select id="turn">
+            <option value="0">추가 검사 없음</option>
+            <option value="1.5">1.5 m</option>
+            <option value="1.8">1.8 m</option>
+          </select></label
+        >
+        <label><input type="checkbox" id="outage" />승강기 운행 중단</label>
+      </nav>
+      <small
+        >무단차 모형은 계단을 제외하고 벽·기둥과의 여유를 검사합니다.
+        문폭·문턱·경사는 전 구간 가정값입니다. 문턱 20 mm 또는 경사 8% 초과 시
+        차단합니다. 접근성 적합 판정은 아닙니다.</small
+      >
+      <div class="row" style="margin: 14px 0 0">
+        <label for="desk">접수 위치</label
+        ><input
+          id="desk"
+          type="range"
+          min="0"
+          max="1"
+          value="0"
+          disabled
+        /><small style="margin: 0" id="deskInfo"></small
+        ><button id="transfer" disabled>마지막 300m에 적용 →</button>
+      </div>
+    </section>
     <article>
       <section>
         <div class="row">
@@ -306,7 +394,7 @@
             <option value="stairs">계단만</option>
             <option value="lift">엘리베이터만</option></select
           ><select id="grid" aria-label="격자">
-            <option value=".5">0.5 m 격자</option>
+            <option value="0.5">0.5 m 격자</option>
             <option value="1" selected>1 m 격자</option>
             <option value="2">2 m 격자</option>
           </select>

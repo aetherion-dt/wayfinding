@@ -90,7 +90,7 @@ function section(tri, y) {
   }
   return hits.length === 2 && length(...hits) > 0.00001 ? hits : null;
 }
-function onTriangle([x, z], tri) {
+export function onTriangle([x, z], tri) {
   const s = tri.map(([a, , b], i) => {
     const [u, , v] = tri[(i + 1) % 3];
     return (u - a) * (z - b) - (v - b) * (x - a);

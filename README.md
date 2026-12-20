@@ -10,7 +10,17 @@ Compare paths through a building, move signs and replay simulated walks. All exa
 
 Compare three policies on the same synthetic arrivals. Follow the visitor who waits longer under staggered lift dispatch, inspect denied or expired visits and export every event. [Model, assumptions and replay instructions](ARRIVAL.md) · [Mobile screenshot](arrival-mobile.png)
 
-![Parking bay to meeting room with policy outcomes and queues](arrival.png)
+[기본 방문 모형 전체 화면](arrival.png) · [IFC 입력과 접근성 설정](access.png)
+
+## IFC에서 출차까지 / From IFC to the exit queue
+
+[다층 경로](http://127.0.0.1:8744/building)에서 경로 조건과 접수 위치를 고른 뒤 **마지막 300m에 적용**을 누른다. 실제로 계산된 구간이 합성 300 m 동선을 대체한다. 예시에서 폭 1.2 m를 선택하면 접수 전 31 m와 접수 후 27 m를 걷는다. 출차 화면에서 같은 차량에 차로를 하나 더 열었을 때를 비교한다.
+
+Select a route and reception point in the IFC viewer, then transfer the segments to the visit simulator. Review step-free detours and the return queue. [Model assumptions, failure cases and reproduction](ARRIVAL.md#flow).
+
+![Transferred synthetic IFC route and visitor simulation](connected.png)
+
+![Departure queues from the default 300 m scenario](exit.png)
 
 | 작업 / Task | 입력 / Input | 결과 / Output |
 |---|---|---|
@@ -83,6 +93,7 @@ pip install playwright==1.59.0
 python -m playwright install chromium
 npm test
 python check_arrival.py
+python check_flow.py
 python verify.py
 python check_building.py
 python check_studio.py

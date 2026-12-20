@@ -23,6 +23,9 @@ ASSETS = {
     **{
         "/" + name + ".js": (name + ".js", "text/javascript")
         for name in (
+            "mobility",
+            "return-trip",
+            "flow",
             "geometry",
             "studio",
             "space",

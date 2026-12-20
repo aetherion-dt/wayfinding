@@ -1,5 +1,9 @@
 import { compare, defaults } from "./journey.js";
 import { cutaway } from "./cutaway.js";
+import { readTrip, transferKey } from "./mobility.js";
+import { tripGraphic, renderExit, resetExit } from "./flow.js";
+let trip = null,
+  exitReport;
 const $ = (id) => document.getElementById(id);
 const results = {
   ontime: "정시 도착",
@@ -68,10 +72,11 @@ function show() {
   $("result").textContent = results[v.outcome];
   $("result").className = v.outcome === "ontime" ? "" : "bad";
   $("current").textContent = models[policy].title;
-  $("length").textContent = cfg.distance + 180 + " m";
+  $("length").textContent = (trip ? trip.walk : cfg.distance + 180) + " m";
+  exitReport = renderExit(models[policy], cfg, visitor);
   $("timeline").replaceChildren();
   for (const [name, keys] of [
-    ["보행", ["walk"]],
+    ["보행", ["walk", "stairs"]],
     ["승강기 대기", ["liftWait"]],
     ["탑승", ["ride"]],
     ["창구 대기", ["deskWait"]],
@@ -138,6 +143,11 @@ function recalc() {
   $("paceText").textContent = cfg.pace.toFixed(1) + " m/s";
   $("rateText").textContent = cfg.rate + "명/분";
   $("deadlineText").textContent = cfg.deadline + "분 이내";
+  cfg.units = +$("units").value;
+  if (trip) {
+    cfg.trip = trip;
+    delete cfg.distance;
+  }
   models = compare(cfg);
   const slower = models[2].rows.find(
     (r, i) => r.elapsed > models[1].rows[i].elapsed + 0.001,
@@ -153,8 +163,9 @@ function recalc() {
     select(2);
   };
 
-  draw = cutaway($("plan"), cfg.distance);
+  draw = trip ? tripGraphic($("plan"), trip) : cutaway($("plan"), cfg.distance);
   $("policies").replaceChildren();
+  const hasB = !trip || trip.legs.some((l) => !l.before && l.kind === "lift");
   $("data").replaceChildren();
   models.forEach(({ title, detail, summary: s }, k) => {
     const b = document.createElement("button");
@@ -177,6 +188,9 @@ function recalc() {
       "</div><small>" +
       detail +
       "</small>";
+    if (!hasB)
+      b.querySelector("small").textContent =
+        k === 0 ? "전원 창구 확인" : "승인자 QR 확인 · 접수 후 승강기 없음";
     b.onclick = () => select(k);
     $("policies").append(b);
     const tr = document.createElement("tr");
@@ -197,6 +211,50 @@ function recalc() {
 }
 function reset() {
   cfg = { ...defaults };
+  resetExit();
+  $("units").value = trip?.profile.width ? 2 : 1;
+  if (trip?.profile.width) cfg.pace = 0.9;
+  if (trip) {
+    const p = trip.profile;
+    $("distance").disabled = true;
+    $("distance").replaceChildren(
+      new Option("IFC · " + trip.walk + " m", defaults.distance),
+    );
+    $("distance").parentElement.firstChild.textContent = "수평 거리";
+    $("plan").setAttribute("aria-label", "IFC 전달 구간 이동");
+    $("subtitle").textContent =
+      "선택한 IFC 이동 구간과 가상 방문 조건을 결합합니다.";
+    $("routeSource").hidden = false;
+    $("routeSource").innerHTML =
+      (trip.synthetic ? "합성 IFC" : "로컬 IFC") +
+      " · 격자 " +
+      trip.grid +
+      " m · 수평 " +
+      trip.walk +
+      " m · 승강기 " +
+      trip.legs.filter((l) => l.kind === "lift").length +
+      "회 · 계단 " +
+      trip.legs.filter((l) => l.kind === "stairs").length +
+      "회 · " +
+      (p.width ? "무단차 모형 " + p.width + " m" : "일반 경로") +
+      '　<a id="clearTrip" href="/">IFC 해제</a>';
+    $("clearTrip").onclick = () => sessionStorage.removeItem(transferKey);
+    if (!p.width) {
+      $("units").disabled = true;
+      $("mobilityNote").textContent =
+        "휠체어 모형은 IFC 화면에서 무단차 경로를 먼저 선택하세요.";
+    } else
+      $("mobilityNote").textContent =
+        "무단차 경로 · 최소 문폭 가정 " +
+        p.door +
+        " m · 문턱 " +
+        p.sill +
+        " mm · 경사 " +
+        p.slope +
+        "% · 회전 지름 " +
+        (p.turn ? p.turn + " m" : "미검사") +
+        " · 적합 판정 아님";
+  }
   policy = 2;
   visitor = 0;
   for (const key of ["rate", "deadline", "pace", "distance", "access"])
@@ -242,7 +300,8 @@ $("save").onclick = () => {
     new Blob(
       [
         JSON.stringify({
-          schema: "arrival/1",
+          schema: "arrival/2",
+          departure: exitReport,
           synthetic: true,
           units: "seconds, metres",
           settings: cfg,
@@ -258,4 +317,19 @@ $("save").onclick = () => {
 $("reset").onclick = reset;
 for (const el of document.querySelectorAll("#inputs select,#sliders input"))
   el.oninput = recalc;
+if (location.hash === "#ifc") {
+  try {
+    trip = readTrip(sessionStorage.getItem(transferKey));
+  } catch {}
+  if (!trip) {
+    $("routeSource").hidden = false;
+    $("routeSource").textContent =
+      "전달받은 IFC 경로가 없어 기본 합성 경로를 표시합니다. IFC 화면에서 다시 적용하세요.";
+  }
+}
+$("units").onchange = recalc;
+for (const el of document.querySelectorAll("#exitInputs select"))
+  el.onchange = () => {
+    exitReport = renderExit(models[policy], cfg, visitor);
+  };
 reset();

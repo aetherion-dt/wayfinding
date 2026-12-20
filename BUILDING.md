@@ -14,6 +14,12 @@
 
 Choose a travel mode and rotate the exploded view. Pick an origin and destination on different floor maps. Check the inferred connections, remove incorrect ones and add missing landing pairs. Scrub the route or jump to a proposed sign. A route JSON export contains local [x, z, level] coordinates and sign steps. It cannot restore the full building or edits.
 
+## 방문 시뮬레이션 연결 / Visit simulation
+
+[무단차 경로와 출차 계산](ARRIVAL.md#flow)에서 조건, 전달 방식, 제약을 확인한다. 경로 JSON과 별도로 **마지막 300m에 적용**은 좌표를 제외한 구간 요약을 같은 탭으로 전달한다. 슬라이더로 접수 위치를 바꾸면 접수 전후 거리와 탑승 구간이 달라진다. 경로 조건을 바꾼 뒤에는 접수 위치를 다시 확인한다.
+
+Use the reception slider to split the computed path. Send transfers a segment summary in the same tab. The separate route JSON still includes coordinates. Recheck the reception point after changing constraints.
+
 ## 해석 기준 / Model
 
 - 로컬 브라우저에서 STEP 형식의 IFC를 처리한다. 파일 20 MB, 삼각형 30만 개, 수평 슬래브 높이 12개, 전체 격자 24,000칸 이내다. 복잡한 파일은 구역별로 나누고 단순화한다.
