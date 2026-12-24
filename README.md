@@ -51,7 +51,7 @@ For a static host, `npm run build` copies the listed files and the licences of t
 
 - Not a survey, an accessibility certificate, an evacuation plan or a robot controller.
 - IFC up to 20 MB, 12 floors and 24,000 cells. Walls and columns are cut 1 m above the floor; furniture, ramps and locks are ignored.
-- What you set on a sample is kept in the page address, so a reload or a link brings it back. An opened file never goes there; save its JSON to keep a placement. Files stay in the browser. Exports contain room names and coordinates of the plan, so check them before sharing.
+- What you set on a sample is kept in the page address, so a reload or a link brings it back. An opened file never goes there. Routes, Plan check and Robots keep it in the browser tab until you close it, but a reload resets what you set on it; Signs forgets it, so save the JSON there to keep a plan with its signs. Files stay in the browser. Exports contain room names and coordinates of the plan, so check them before sharing.
 
 ## Data and licences
 
