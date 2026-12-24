@@ -664,6 +664,23 @@
         </div>
       </section>
     </article>
+    <section id="calibration">
+      <strong>합성 집계로 보정</strong>
+      <p>
+        개별 기록 없이 보행 속도와 창구 처리 시간을 바꿉니다. 합성 JSON만
+        사용하세요.
+      </p>
+      <button id="sampleStats">예제 적용</button>
+      <button id="clearStats">보정 해제</button>
+      <input
+        type="file"
+        id="stats"
+        accept=".json"
+        aria-label="합성 집계 JSON"
+        style="max-width: 100%"
+      />
+      <p id="statsNote" role="status"></p>
+    </section>
     <section id="compare">
       <div class="row">
         <h2>도착 시간과 실패 원인</h2>

@@ -87,3 +87,10 @@ The selected policy feeds a return simulation. Cars share one first-come, first-
 증설 후 용량 근처에서 짧은 초과가 반복되어 횟수는 늘었지만 누적 시간은 줄었다. 초과 횟수만으로 혼잡을 판단하면 결론이 달라진다. 실측 자료가 아닌 예시다.
 
 Run `python3 check_flow.py` alongside the local server for the IFC handoff, accessible detour, failure, queue and mobile checks. Add `--capture` to refresh the synthetic screenshots. The arrival/2 export includes simulation settings, all policy rows and the selected policy’s two exit cases. Distances and level transitions may reveal aspects of a private plan. Review exports before sharing.
+
+<a id="calibration"></a>
+## 합성 집계 보정 / Synthetic aggregate calibration
+
+기본 [마지막 300m](http://127.0.0.1:8744/arrival)에서 **예제 적용**을 누르거나 [observations.json](observations.json)을 선택한다. 가상의 120건에서 총 보행 거리 12,000 m를 총 보행 시간 12,000초로 나누고, 순수 창구 처리 시간 4,080초를 건수로 나눈다. 평균 속도 1.00 m/s와 창구 평균 34초를 적용한다. **보정 해제**는 수동 속도와 창구 평균 46초를 복원한다. 기본 240팀의 현장 접수 정시 도착은 43팀에서 159팀으로 변한다. 두 입력을 함께 바꾼 합성 민감도 실험이며 현장 효과 추정치는 아니다.
+
+The local JSON reader accepts only the six example fields, schema `synthetic-aggregate/1`, literal `synthetic: true`, integer count ≥ 20 and positive numeric totals. File limit is 4,096 bytes. Derived speed must be 0.6–1.8 m/s and desk service 5–180 s. The model scales each seeded desk duration by the new mean divided by 46 and retains the original speed variation, QR service and visitor sequence. The comparison holds other settings fixed. The export includes derived settings only for calibration. The flag cannot verify provenance or guarantee anonymity. Use generated totals only. Never submit individual records.

@@ -16,7 +16,7 @@ Compare three policies on the same synthetic arrivals. Follow the visitor who wa
 
 [다층 길찾기](http://127.0.0.1:8744/building)에서 **문폭 합성 예시**를 누른다. D1 유효폭 820 mm는 0.9 m 조건을 만족하지 않는다. D2 전체 폭을 추정값으로 쓰고 D3 미상 폭을 수동으로 보완하면 42 m를 걷는다. D1에 1.1 m를 입력하고 **적용**하면 28 m 직행으로 바뀐다. **복원** 후 **공개 여부 미상 공간 차단**을 켜면 우회로도 끊긴다.
 
-Try the [synthetic IFC](doors.ifc) with the viewer’s preset. The 42 m detour depends on two assumptions. Importing the file directly leaves both disabled. [Units and route rules](BUILDING.md#attributes)
+Try the [synthetic IFC](doors.ifc) with the viewer’s preset. The 42 m detour depends on two assumptions. Importing the file directly leaves both disabled. [Units and route rules](BUILDING.md#attributes) · [Synthetic aggregate example](observations.json) · [Calibration and limits](ARRIVAL.md#calibration)
 
 ![Synthetic door sources and space permissions with a 42 m detour](attributes.png)
 

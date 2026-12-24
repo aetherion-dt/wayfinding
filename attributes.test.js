@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { extract, network, onTriangle } from "./building-core.js";
 import { accessibleRoute } from "./mobility.js";
 import { doorValue, unitScale } from "./attributes.js";
+import { compare } from "./journey.js";
+import { calibrate } from "./calibration.js";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const W = createRequire(import.meta.url)("web-ifc");
@@ -81,6 +83,25 @@ test("portal provenance, detour, denied spaces and explicit restoration", () => 
     run({ fillMissing: true, restrictUnknown: true, spaceEdits: { 2: true } })
       .walk,
     42,
+  );
+});
+test("aggregate data only, deterministic policy replay", () => {
+  const input = JSON.parse(readFileSync("observations.json"));
+  const calibration = calibrate(input);
+  assert.deepEqual(calibration, { synthetic: true, pace: 1, deskMean: 34 });
+  for (const extra of [
+    { id: 1 },
+    { count: 19 },
+    { walkSeconds: 0 },
+    { deskSeconds: Infinity },
+    { synthetic: false },
+    { walkMetres: "12000" },
+  ])
+    assert.throws(() => calibrate({ ...input, ...extra }));
+  assert.equal(compare()[0].summary.ontime, 43);
+  assert.equal(
+    compare({ pace: calibration.pace, calibration })[0].summary.ontime,
+    159,
   );
 });
 test("nested 90 and -45 degree placements preserve width and space pairs", async () => {

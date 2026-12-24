@@ -11,6 +11,7 @@ ASSETS = {
     "/cutaway.js": ("cutaway.js", "text/javascript"),
     "/building": ("building.html", "text/html"),
     "/doors.ifc": ("doors.ifc", "application/octet-stream"),
+    "/observations.json": ("observations.json", "application/json"),
     "/example.ifc": ("example.ifc", "application/octet-stream"),
     "/web-ifc-api.js": ("node_modules/web-ifc/web-ifc-api.js", "text/javascript"),
     "/web-ifc.wasm": ("node_modules/web-ifc/web-ifc.wasm", "application/wasm"),
@@ -26,6 +27,7 @@ ASSETS = {
         for name in (
             "attributes",
             "attribute-panel",
+            "calibration",
             "mobility",
             "return-trip",
             "flow",

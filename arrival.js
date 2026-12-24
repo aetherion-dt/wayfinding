@@ -135,12 +135,47 @@ function select(k) {
           ".";
   show();
 }
+import { calibrate } from "./calibration.js";
+let revision = 0;
+async function applyStats(file) {
+  const id = ++revision;
+  try {
+    if (file?.size > 4096) throw Error();
+    const data = calibrate(
+      file
+        ? JSON.parse(await file.text())
+        : await (await fetch("/observations.json")).json(),
+    );
+    if (revision !== id) return;
+    cfg.calibration = data;
+    recalc();
+  } catch {
+    if (revision === id)
+      $("statsNote").textContent =
+        "입력 거부 · 합성 형식과 범위를 확인하세요. 기존 설정 유지.";
+  }
+}
+$("stats").onchange = (e) => {
+  const file = e.target.files[0];
+  if (file) applyStats(file);
+  e.target.value = "";
+};
+$("sampleStats").onclick = () => applyStats();
+$("clearStats").onclick = () => {
+  revision++;
+  delete cfg.calibration;
+  recalc();
+};
 function recalc() {
   pause();
   fraction = 0;
   for (const key of ["rate", "deadline", "pace", "distance", "access"])
     cfg[key] = key === "access" ? $(key).value : +$(key).value;
-  $("paceText").textContent = cfg.pace.toFixed(1) + " m/s";
+  $("pace").disabled = !!cfg.calibration;
+  const manual = cfg.pace;
+  if (cfg.calibration) cfg.pace = cfg.calibration.pace;
+  $("paceText").textContent =
+    cfg.pace.toFixed(cfg.calibration ? 2 : 1) + " m/s";
   $("rateText").textContent = cfg.rate + "명/분";
   $("deadlineText").textContent = cfg.deadline + "분 이내";
   cfg.units = +$("units").value;
@@ -149,6 +184,17 @@ function recalc() {
     delete cfg.distance;
   }
   models = compare(cfg);
+  $("statsNote").textContent = cfg.calibration
+    ? "합성 보정 · " +
+      cfg.pace.toFixed(2) +
+      " m/s · 창구 평균 " +
+      cfg.calibration.deskMean.toFixed(1) +
+      "초 · 현장 접수 정시 도착 " +
+      compare({ ...cfg, calibration: null, pace: manual })[0].summary.ontime +
+      " → " +
+      models[0].summary.ontime +
+      "명"
+    : "기본 창구 평균 46초 · 수동 보행 속도";
   const slower = models[2].rows.find(
     (r, i) => r.elapsed > models[1].rows[i].elapsed + 0.001,
   );
@@ -210,6 +256,7 @@ function recalc() {
   select(policy);
 }
 function reset() {
+  revision++;
   cfg = { ...defaults };
   resetExit();
   $("units").value = trip?.profile.width ? 2 : 1;

@@ -47,7 +47,7 @@ export function cohort(cfg) {
       time,
       access,
       speed: cfg.pace * (0.85 + 0.3 * rand()),
-      check: 32 + 28 * rand(),
+      check: (32 + 28 * rand()) * ((cfg.calibration?.deskMean ?? 46) / 46),
       reply: 25 + 210 * rand(),
     };
   });
