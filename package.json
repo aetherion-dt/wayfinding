@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "python3 serve.py",
+    "build": "node build.mjs",
     "test": "node --test",
     "check": "python3 pages.py"
   },
