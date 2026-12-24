@@ -27,15 +27,15 @@ const names = {
 const samples = {
   garage: () =>
     T(
-      "예시: 주차장 36 × 24 m",
-      "Sample: car park, 36 × 24 m",
-      "例：駐車場 36 × 24 m",
+      "예시 주차장 36 × 24 m",
+      "Sample car park, 36 m",
+      "例の駐車場 36 × 24 m",
     ),
   gallery: () =>
     T(
-      "예시: 전시장 24 × 16 m",
-      "Sample: gallery, 24 × 16 m",
-      "例：展示場 24 × 16 m",
+      "예시 전시장 24 × 16 m",
+      "Sample gallery, 24 m",
+      "例の展示場 24 × 16 m",
     ),
 };
 

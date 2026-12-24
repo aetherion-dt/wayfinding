@@ -45,7 +45,7 @@ const samples = {
     name: () =>
       T(
         "예시: 3층 사무실",
-        "Sample: three-floor office",
+        "Sample office, 3 floors",
         "サンプル：3階建てオフィス",
       ),
     read: openSample,

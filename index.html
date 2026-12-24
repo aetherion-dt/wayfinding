@@ -183,6 +183,16 @@
           height: 352px;
         }
       }
+      @media (max-width: 345px) {
+        .trip {
+          grid-template-columns: minmax(0, 1fr) 40px;
+        }
+        .trip #swap {
+          grid-area: 1 / 2 / 3 / 3;
+          align-self: center;
+          height: 72px;
+        }
+      }
     </style>
   </head>
   <body>

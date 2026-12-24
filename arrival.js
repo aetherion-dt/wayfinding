@@ -745,9 +745,9 @@ function options() {
         ].map(([v, zone, m]) => [
           v,
           T(
-            `${zone} 구역 · 승강기까지 ${m} m`,
-            `${zone}, ${m} m to the lift`,
-            `${zone}区画・エレベーターまで ${m} m`,
+            `${zone} 구역 · ${m} m`,
+            `Zone ${zone} · ${m} m`,
+            `${zone}区画・${m} m`,
           ),
         ]),
   );

@@ -357,6 +357,7 @@ label.check {
 }
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 12px;
   min-width: 0;
@@ -634,6 +635,14 @@ footer p {
   .card {
     padding: 12px;
   }
+  .field > select {
+    padding: 0 22px 0 9px;
+    background-position:
+      right 12px center,
+      right 7px center;
+    font-size: 13px;
+    letter-spacing: -0.015em;
+  }
 }
 @media (max-width: 560px) {
   .outcomes button {
@@ -659,5 +668,23 @@ footer p {
     transition:
       border-color 0.12s,
       background-color 0.12s;
+  }
+}
+@media (max-width: 345px) {
+  .mast .brand {
+    font-size: 11px;
+    letter-spacing: 0;
+    word-spacing: -3px;
+  }
+  .mast select {
+    padding: 0 20px 0 8px;
+    background-position:
+      right 11px center,
+      right 6px center;
+    font-size: 13px;
+  }
+  .mast nav a {
+    padding: 0 1px;
+    letter-spacing: -0.03em;
   }
 }
