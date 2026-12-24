@@ -1,0 +1,35 @@
+{
+  "pages": ["index.html", "building.html", "studio.html", "grid.html"],
+  "files": [
+    "arrival.js",
+    "atrium.json",
+    "attribute-panel.js",
+    "attributes.js",
+    "building-core.js",
+    "building.js",
+    "calibration.js",
+    "cutaway.js",
+    "doors.ifc",
+    "example.ifc",
+    "flow.js",
+    "gallery.dxf",
+    "geometry.js",
+    "ifc-worker.js",
+    "journey.js",
+    "lang.js",
+    "mobility.js",
+    "model-file.js",
+    "observations.json",
+    "return-trip.js",
+    "simulate.js",
+    "space.js",
+    "studio.js"
+  ],
+  "vendor": {
+    "three.module.min.js": "node_modules/three/build/three.module.min.js",
+    "three.core.min.js": "node_modules/three/build/three.core.min.js",
+    "GLTFExporter.js": "node_modules/three/examples/jsm/exporters/GLTFExporter.js",
+    "web-ifc-api.js": "node_modules/web-ifc/web-ifc-api.js",
+    "web-ifc.wasm": "node_modules/web-ifc/web-ifc.wasm"
+  }
+}

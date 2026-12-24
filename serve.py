@@ -1,84 +1,62 @@
-"""Serve only the public demo assets over loopback."""
+"""Serve the files listed in site.json over loopback, and nothing else."""
 
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-ASSETS = {
-    "/arrival": ("index.html", "text/html"),
-    "/grid": ("grid.html", "text/html"),
-    "/arrival.js": ("arrival.js", "text/javascript"),
-    "/journey.js": ("journey.js", "text/javascript"),
-    "/cutaway.js": ("cutaway.js", "text/javascript"),
-    "/building": ("building.html", "text/html"),
-    "/doors.ifc": ("doors.ifc", "application/octet-stream"),
-    "/observations.json": ("observations.json", "application/json"),
-    "/example.ifc": ("example.ifc", "application/octet-stream"),
-    "/web-ifc-api.js": ("node_modules/web-ifc/web-ifc-api.js", "text/javascript"),
-    "/web-ifc.wasm": ("node_modules/web-ifc/web-ifc.wasm", "application/wasm"),
-    "/GLTFExporter.js": (
-        "node_modules/three/examples/jsm/exporters/GLTFExporter.js",
-        "text/javascript",
-    ),
-    "/gallery.dxf": ("gallery.dxf", "application/dxf"),
-    "/studio": ("studio.html", "text/html"),
-    "/atrium.json": ("atrium.json", "application/json"),
-    **{
-        "/" + name + ".js": (name + ".js", "text/javascript")
-        for name in (
-            "attributes",
-            "attribute-panel",
-            "calibration",
-            "mobility",
-            "return-trip",
-            "flow",
-            "geometry",
-            "studio",
-            "space",
-            "building",
-            "building-core",
-            "ifc-worker",
-        )
-    },
-    **{
-        "/" + name: ("node_modules/three/build/" + name, "text/javascript")
-        for name in ("three.module.min.js", "three.core.min.js")
-    },
-    "/": ("index.html", "text/html"),
-    "/index.html": ("index.html", "text/html"),
-    "/simulate.js": ("simulate.js", "text/javascript"),
-    "/output/results.json": ("output/results.json", "application/json"),
+ROOT = Path(__file__).resolve().parent
+TYPES = {
+    ".css": "text/css; charset=utf-8",
+    ".dxf": "application/dxf",
+    ".html": "text/html; charset=utf-8",
+    ".ifc": "application/octet-stream",
+    ".js": "text/javascript; charset=utf-8",
+    ".json": "application/json",
+    ".png": "image/png",
+    ".wasm": "application/wasm",
 }
+PAGE_POLICY = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; connect-src 'self'; "
+    "object-src 'none'; frame-ancestors 'none'"
+)
+# Only the IFC reader needs eval, and it has no page to reach.
+WORKER_POLICY = "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self'"
+
+
+def assets():
+    """Map each public address to a file. Pages also answer without .html."""
+    site = json.loads((ROOT / "site.json").read_text())
+    found = {"/" + name: name for name in site["pages"] + site["files"]}
+    found.update({"/" + name: path for name, path in site["vendor"].items()})
+    found.update({"/" + name[: -len(".html")]: name for name in site["pages"]})
+    found["/"] = found["/arrival"] = "index.html"
+    return found
 
 
 class Demo(BaseHTTPRequestHandler):
     def do_GET(self):
-        asset = ASSETS.get(self.path)
-        if not asset or not Path(asset[0]).is_file():
+        path = self.path.split("?")[0]
+        name = assets().get(path)
+        if not name or not (ROOT / name).is_file():
             return self.send_error(404)
-        body = Path(asset[0]).read_bytes()
+        body = (ROOT / name).read_bytes()
         self.send_response(200)
-        self.send_header(
-            "Content-Type",
-            (
-                asset[1]
-                if asset[1].startswith("application/")
-                else asset[1] + "; charset=utf-8"
-            ),
-        )
+        self.send_header("Content-Type", TYPES[Path(name).suffix])
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header(
             "Content-Security-Policy",
-            (
-                "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self'"
-                if self.path == "/ifc-worker.js"
-                else "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'"
-            ),
+            WORKER_POLICY if path == "/ifc-worker.js" else PAGE_POLICY,
         )
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
+    def log_message(self, *_):
+        pass
+
 
 if __name__ == "__main__":
-    HTTPServer(("127.0.0.1", 8744), Demo).serve_forever()
+    print("http://127.0.0.1:8744")
+    ThreadingHTTPServer(("127.0.0.1", 8744), Demo).serve_forever()

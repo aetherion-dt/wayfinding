@@ -1,6 +1,7 @@
 import { doorValue, roomValue } from "./attributes.js";
 import { blocked, length } from "./geometry.js";
-import { onTriangle, route } from "./building-core.js";
+import { onTriangle, reach, route } from "./building-core.js";
+import { T } from "./lang.js";
 
 // Width and sill values are scenario inputs, not regulatory thresholds or IFC door measurements.
 function supported(p, floor, radius) {
@@ -14,71 +15,156 @@ function supported(p, floor, radius) {
   }
   return true;
 }
-export function filterGraph(g, profile = {}) {
+// Clearance depends only on the model and the moving width, so keep it.
+const measured = new WeakMap();
+function clearance(g, width) {
+  if (!measured.has(g)) measured.set(g, new Map());
+  const widths = measured.get(g),
+    radius = width / 2;
+  if (!widths.has(width))
+    widths.set(width, {
+      nodes: g.nodes.map(
+        ({ p, f }) =>
+          !blocked(p, p, g.levels[f].walls, radius) &&
+          supported(p, g.levels[f], radius),
+      ),
+      edges: new WeakMap(),
+    });
+  const { nodes, edges } = widths.get(width);
+  return {
+    node: (i) => nodes[i],
+    edge(i, e) {
+      if (!edges.has(e)) {
+        const { p, f } = g.nodes[i],
+          q = g.nodes[e.to].p,
+          floor = g.levels[f];
+        edges.set(
+          e,
+          !blocked(p, q, floor.walls, radius) &&
+            supported([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], floor, radius),
+        );
+      }
+      return edges.get(e);
+    },
+  };
+}
+// Rooms at each walking point and at the middle of each step.
+const located = new WeakMap();
+function locate(g) {
+  if (!located.has(g)) {
+    const spaces = (g.meta?.spaces ?? []).filter((r) => r.f != null);
+    const at = (p, f) =>
+      spaces
+        .filter((r) => r.f === f && r.floor.some((t) => onTriangle(p, t)))
+        .map((r) => r.index);
+    located.set(g, {
+      nodes: g.nodes.map(({ p, f }) => at(p, f)),
+      middle: new WeakMap(),
+      at,
+    });
+  }
+  return located.get(g);
+}
+// The room a walking point belongs to, or null in unnamed areas.
+export const roomAt = (g, i) => locate(g).nodes[i][0] ?? null;
+
+/* Keep only the steps this person or robot can take. With a penalty, steps
+   that break a rule someone could change stay in, cost that much more and
+   carry the rule in `issues`: a closed or narrow door, a room that is not
+   open to visitors, a lift out of service. Walls and stairs never bend. */
+export function filterGraph(g, profile = {}, penalty = null) {
   const { width = 0, door = 1, sill = 0, outage = false, slope = 0 } = profile;
   const portals = g.meta?.doors ?? [];
   const spaces = g.meta?.spaces ?? [];
-  const widths = portals.map((d) => doorValue(d, profile).value);
-  const excluded = spaces.filter(
-    (r) =>
-      r.f != null &&
-      (roomValue(r, profile) === false ||
-        (profile.restrictUnknown && roomValue(r, profile) == null)),
+  const shut = new Set(profile.closed ?? []);
+  const doorIssue = portals.map((d) => {
+    if (shut.has(d.index)) return { type: "closed", door: d.index };
+    if (!width) return null;
+    const { value } = doorValue(d, profile);
+    return value == null
+      ? { type: "unknown", door: d.index }
+      : value < width
+        ? { type: "narrow", door: d.index, value }
+        : null;
+  });
+  const excluded = new Map(
+    spaces
+      .filter(
+        (r) =>
+          r.f != null &&
+          (roomValue(r, profile) === false ||
+            (profile.restrictUnknown && roomValue(r, profile) == null)),
+      )
+      .map((r) => [r.index, { type: "room", room: r.index }]),
   );
-  if (!width && !outage && !excluded.length) return g;
-  const radius = width / 2;
+  const assumed = !width
+    ? null
+    : !portals.length && door < width
+      ? { type: "assumed-door" }
+      : sill > 20
+        ? { type: "assumed-sill" }
+        : slope > 8
+          ? { type: "assumed-slope" }
+          : null;
+  if (!width && !outage && !excluded.size && !shut.size) return g;
+  const soft = penalty != null;
+  const clear = width && clearance(g, width);
+  const rooms = excluded.size && locate(g);
   const valid = g.nodes.map(
-    ({ p, f }) =>
-      !excluded.some(
-        (r) => r.f === f && r.floor.some((t) => onTriangle(p, t)),
-      ) &&
-      (!width ||
-        ((portals.length || door >= width) &&
-          sill <= 20 &&
-          slope <= 8 &&
-          !blocked(p, p, g.levels[f].walls, radius) &&
-          supported(p, g.levels[f], radius))),
+    (_, i) =>
+      (soft ||
+        (!assumed &&
+          !(rooms && rooms.nodes[i].some((r) => excluded.has(r))))) &&
+      (!width || clear.node(i)),
   );
-  const adj = g.adj.map((edges, i) =>
-    !valid[i]
-      ? []
-      : edges.filter((e) => {
-          if (!valid[e.to]) return false;
-          if (e.kind === "stairs") return !width;
-          if (e.kind === "lift") return !outage;
-          const { p, f } = g.nodes[i],
-            q = g.nodes[e.to].p,
-            floor = g.levels[f];
-          if (
-            excluded.some(
-              (r) =>
-                r.f === f &&
-                r.floor.some((t) =>
-                  onTriangle([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], t),
-                ),
-            )
-          )
-            return false;
-          if (!width) return true;
-          if (
-            e.doors?.some(
-              (index) => widths[index - 1] == null || widths[index - 1] < width,
-            )
-          )
-            return false;
-          return (
-            !blocked(p, q, floor.walls, radius) &&
-            supported([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], floor, radius)
-          );
-        }),
-  );
+  const adj = g.adj.map((edges, i) => {
+    if (!valid[i]) return [];
+    const kept = [];
+    for (const e of edges) {
+      if (!valid[e.to]) continue;
+      if (e.kind === "stairs") {
+        if (!width) kept.push(e);
+        continue;
+      }
+      const issues = [];
+      if (e.kind === "lift") {
+        if (outage) issues.push({ type: "lift" });
+      } else {
+        if (rooms) {
+          if (!rooms.middle.has(e)) {
+            const { p, f } = g.nodes[i],
+              q = g.nodes[e.to].p;
+            rooms.middle.set(
+              e,
+              rooms.at([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], f),
+            );
+          }
+          // Charge a closed room once, on the step that enters it.
+          const before = soft ? rooms.nodes[i] : [];
+          for (const r of new Set([
+            ...rooms.middle.get(e),
+            ...rooms.nodes[e.to],
+          ]))
+            if (excluded.has(r) && !before.includes(r))
+              issues.push(excluded.get(r));
+        }
+        for (const index of e.doors ?? [])
+          if (doorIssue[index - 1]) issues.push(doorIssue[index - 1]);
+        if (width && !clear.edge(i, e)) continue;
+      }
+      if (!issues.length) kept.push(e);
+      else if (soft)
+        kept.push({ ...e, cost: e.cost + penalty * issues.length, issues });
+    }
+    return kept;
+  });
   return { ...g, adj };
 }
 
 // Split each restricted point into two independent axes. This allows
 // straight passage, but prohibits turning or changing lifts without room.
-export function accessibleRoute(g, first, last, policy, profile) {
-  const clear = filterGraph(g, profile);
+export function accessibleRoute(g, first, last, policy, profile, penalty) {
+  const clear = filterGraph(g, profile, penalty);
   if (!profile.width || !profile.turn) return route(clear, first, last, policy);
 
   const nodes = [...g.nodes],
@@ -117,6 +203,103 @@ export function accessibleRoute(g, first, last, policy, profile) {
   return r;
 }
 
+const issuesOf = (result) => {
+  const seen = new Map();
+  for (const e of result?.steps ?? [])
+    for (const issue of e.issues ?? [])
+      seen.set([issue.type, issue.door, issue.room].join(), issue);
+  return [...seen.values()];
+};
+const insideOf = (g, room) =>
+  locate(g).nodes.flatMap((r, i) => (r.includes(room) ? [i] : []));
+const cheapest = (list, cost) => {
+  const best = list.reduce((a, b) => (cost[b] < cost[a] ? b : a), list[0]);
+  return best != null && Number.isFinite(cost[best]) ? best : null;
+};
+
+/* Why there is no route, or why it is longer than it could be. `last` is a
+   walking point, or { room } for the first point reached inside that room.
+   barriers: the fewest things to change before a route exists.
+   shortcut: the shortest way if every such rule were lifted. */
+export function explain(g, first, last, policy, profile) {
+  const inside = last.room ? insideOf(g, last.room) : null;
+  const run = (penalty) => {
+    let goal = last;
+    if (inside) {
+      const graph = filterGraph(g, profile, penalty);
+      goal = inside.includes(first)
+        ? first
+        : cheapest(inside, reach(graph, first, policy).cost);
+    }
+    return goal == null
+      ? null
+      : accessibleRoute(g, first, goal, policy, profile, penalty);
+  };
+  const result = run();
+  if (!result) {
+    const relaxed = run(1000);
+    return { result, barriers: relaxed ? issuesOf(relaxed) : [], relaxed };
+  }
+  const ideal = run(0);
+  return {
+    result,
+    barriers: [],
+    shortcut:
+      ideal && ideal.cost < result.cost - 1e-6
+        ? {
+            walk: ideal.walk,
+            saves: result.walk - ideal.walk,
+            issues: issuesOf(ideal),
+          }
+        : null,
+  };
+}
+
+// The walking point nearest the middle of a room that this width can stand on.
+export function roomPoint(g, room, width = 0) {
+  const inside = insideOf(g, room.index);
+  if (!inside.length) return null;
+  const mean = [0, 1].map(
+    (a) => inside.reduce((n, i) => n + g.nodes[i].p[a], 0) / inside.length,
+  );
+  const clear = width ? clearance(g, width) : null;
+  const fits = inside.filter((i) => !clear || clear.node(i));
+  return cheapest(
+    fits.length ? fits : inside,
+    g.nodes.map(({ p }) => length(p, mean)),
+  );
+}
+
+// Every room from one starting point: metres now, metres on foot with nothing
+// in the way, and what blocks the rooms that cannot be reached.
+export function survey(g, start, policy, profile) {
+  const now = reach(filterGraph(g, profile), start, policy);
+  const open = reach(
+    filterGraph(g, { staff: profile.staff, spaceEdits: profile.spaceEdits }),
+    start,
+    "all",
+  );
+  const metres = (inside, { cost, metres }) => {
+    const i = cheapest(inside, cost);
+    return i == null ? null : metres[i];
+  };
+  return (g.meta?.spaces ?? [])
+    .filter((r) => r.f != null)
+    .map(({ index: room }) => {
+      const inside = insideOf(g, room);
+      const walk = metres(inside, now);
+      return {
+        room,
+        walk,
+        onFoot: metres(inside, open),
+        barriers:
+          walk == null && inside.length
+            ? explain(g, start, { room }, policy, profile).barriers
+            : [],
+      };
+    });
+}
+
 export const transferKey = "wayfinding.trip.v2";
 export function defaultDesk(result) {
   const i = result.steps.findIndex((e) => e.kind !== "walk");
@@ -132,7 +315,13 @@ export function itinerary(g, result, desk, profile, synthetic) {
     desk < 0 ||
     desk > result.steps.length
   )
-    throw Error("접수 지점을 확인하세요.");
+    throw Error(
+      T(
+        "접수 지점을 확인하세요.",
+        "Check the reception point.",
+        "受付の位置を確認してください。",
+      ),
+    );
   const legs = [];
   for (const [i, e] of result.steps.entries()) {
     const a = g.nodes[e.from],
@@ -163,7 +352,13 @@ export function itinerary(g, result, desk, profile, synthetic) {
     } else legs.push(item);
   }
   if (legs.length > 64)
-    throw Error("구간이 64개를 넘습니다. 경로를 나눠 주세요.");
+    throw Error(
+      T(
+        "구간이 64개를 넘습니다. 경로를 나눠 주세요.",
+        "The route has more than 64 legs. Split it first.",
+        "区間が64を超えています。経路を分けてください。",
+      ),
+    );
   return {
     version: 2,
     synthetic,

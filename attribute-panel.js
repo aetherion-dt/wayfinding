@@ -10,6 +10,12 @@ const reasons = {
   level: "층 판정 불가",
   orientation: "문 방향 불명확",
 };
+const sources = {
+  manual: "수동",
+  conflict: "IFC 값 충돌",
+  assumed: "수동 대체",
+  unknown: "미상",
+};
 const el = (id) => document.getElementById(id);
 const fmt = (n) => +n.toFixed(4);
 function measure(m, unit) {
@@ -61,7 +67,7 @@ export function renderAttributes(meta, p, result, refresh) {
         " · " +
         state +
         "　" +
-        v.source +
+        (sources[v.source] ?? v.source) +
         (v.value == null ? "" : " " + fmt(v.value) + " m"),
       "유효폭 " +
         measure(d.clear, " m") +

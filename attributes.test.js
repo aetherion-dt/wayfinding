@@ -296,14 +296,14 @@ test("metre and millimetre fixtures agree, unresolved project lengths stop routi
   for (const text of [mm, metres]) {
     const unknown = await parse(text.replace("(#5,#6)", "(#6)"));
     assert.equal(unknown[0].doors[0].clear, null);
-    assert.throws(() => network(unknown), /길이 단위/);
+    assert.throws(() => network(unknown), /length unit/);
   }
   const conflict = metres.replace(
     "#7=IFCUNITASSIGNMENT((#5,#6))",
     "#900=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);\n#7=IFCUNITASSIGNMENT((#5,#6,#900))",
   );
   const mixed = await parse(conflict);
-  assert.throws(() => network(mixed), /길이 단위/);
+  assert.throws(() => network(mixed), /length unit/);
   const noArea = network(await parse(metres.replace("(#5,#6)", "(#5)")));
   assert.equal(noArea.meta.spaces[0].area, null);
   assert.deepEqual(noArea.nodes, g.nodes);

@@ -1,13 +1,21 @@
 import { onTriangle, readAttributes, attachAttributes } from "./attributes.js";
 export { onTriangle };
 import { blocked, length, inside } from "./geometry.js";
-const assert = (condition, msg) => {
-  if (!condition) throw Error(msg);
+import { T } from "./lang.js";
+// Expected errors carry a message meant for the person who opened the file.
+const assert = (condition, ...messages) => {
+  if (!condition)
+    throw Object.assign(Error(T(...messages)), { expected: true });
 };
 const midpoint = (a, b) => a.map((n, i) => (n + b[i]) / 2);
 export async function extract(W, api, bytes) {
   const id = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: true });
-  assert(id >= 0, "IFC를 열 수 없습니다.");
+  assert(
+    id >= 0,
+    "IFC 파일을 열 수 없습니다.",
+    "This IFC file could not be opened.",
+    "IFCファイルを開けませんでした。",
+  );
   try {
     const pieces = [readAttributes(W, api, id)];
     let total = 0;
@@ -46,7 +54,9 @@ export async function extract(W, api, bytes) {
           total += indices.length;
           assert(
             total <= 900000,
-            "삼각형이 30만 개를 넘습니다. 구역별로 분리하세요.",
+            "삼각형이 30만 개를 넘습니다. 구역별로 나눈 파일을 여세요.",
+            "The model has more than 300,000 triangles. Open one zone at a time.",
+            "三角形が30万個を超えています。区画ごとに分けて開いてください。",
           );
           const points = [],
             lo = [Infinity, Infinity, Infinity],
@@ -95,11 +105,19 @@ function section(tri, y) {
   return hits.length === 2 && length(...hits) > 0.00001 ? hits : null;
 }
 export function network(pieces, step = 1) {
-  assert([0.5, 1, 2].includes(step), "격자 간격을 확인하세요.");
+  assert(
+    [0.5, 1, 2].includes(step),
+    "격자 간격을 확인하세요.",
+    "Check the grid spacing.",
+    "グリッド間隔を確認してください。",
+  );
   const metadata = pieces.find((p) => p.kind === "attributes");
   assert(
-    !metadata || (Number.isFinite(metadata.lengthScale) && metadata.lengthScale > 0),
-    "IFC 길이 단위를 확정할 수 없어 경로를 계산하지 않았습니다.",
+    !metadata ||
+      (Number.isFinite(metadata.lengthScale) && metadata.lengthScale > 0),
+    "IFC에 길이 단위가 하나로 정해져 있지 않아 경로를 계산하지 않았습니다.",
+    "The IFC file does not define one length unit, so no route was calculated.",
+    "IFCの長さの単位が一つに定まらないため、経路を計算していません。",
   );
   const slabs = pieces
     .filter((p) => p.kind === "slab")
@@ -118,7 +136,9 @@ export function network(pieces, step = 1) {
   }
   assert(
     levels.length && levels.length <= 12,
-    "수평 슬래브가 있는 1~12층 모델이 필요합니다.",
+    "바닥 슬래브가 있는 1~12층 모델이 필요합니다.",
+    "The model needs floor slabs on 1 to 12 levels.",
+    "床スラブのある1〜12階のモデルが必要です。",
   );
   const xs = slabs.flatMap((s) => [s.lo[0], s.hi[0]]),
     zs = slabs.flatMap((s) => [s.lo[2], s.hi[2]]);
@@ -130,7 +150,9 @@ export function network(pieces, step = 1) {
     w > 1 &&
       h > 1 &&
       Math.ceil(w / step) * Math.ceil(h / step) * levels.length <= 24000,
-    "도면 크기 또는 격자 수를 확인하세요. 최대 24,000칸입니다.",
+    "격자가 24,000칸을 넘습니다. 격자를 넓히거나 구역을 나누세요.",
+    "The grid would exceed 24,000 cells. Use wider spacing or a smaller zone.",
+    "グリッドが24,000マスを超えます。間隔を広げるか区画を分けてください。",
   );
   const edge = (a, b, kind = "walk", cost = step) => {
     adj[a].push({ to: b, kind, cost });
@@ -161,7 +183,9 @@ export function network(pieces, step = 1) {
       grid = new Map();
     assert(
       (top.length + floor.walls.length) * nx * nz <= 6000000,
-      "도면이 복잡합니다. 격자를 넓히세요.",
+      "도면이 복잡합니다. 격자 간격을 넓히세요.",
+      "This plan is too detailed. Use wider grid spacing.",
+      "図面が複雑です。グリッド間隔を広げてください。",
     );
     for (let j = 0; j < nz; j++)
       for (let i = 0; i < nx; i++) {
@@ -193,14 +217,24 @@ export function network(pieces, step = 1) {
             edge(id, n);
         }
       }
-    assert(floor.nodes.length, "보행 가능한 평면이 없는 슬래브가 있습니다.");
+    assert(
+      floor.nodes.length,
+      "걸어 다닐 바닥이 없는 층이 있습니다.",
+      "One level has no walkable floor.",
+      "歩ける床のない階があります。",
+    );
   });
   const nearest = (f, p) =>
     levels[f].nodes.reduce((a, b) =>
       length(nodes[a].p, p) <= length(nodes[b].p, p) ? a : b,
     );
   function connect(a, b, kind) {
-    assert(nodes[a].f !== nodes[b].f, "서로 다른 층을 선택하세요.");
+    assert(
+      nodes[a].f !== nodes[b].f,
+      "서로 다른 층의 두 지점을 고르세요.",
+      "Pick two points on different floors.",
+      "異なる階の2地点を選んでください。",
+    );
     if (adj[a].some((e) => e.to === b && e.kind === kind)) return;
     const rise = Math.abs(levels[nodes[a].f].y - levels[nodes[b].f].y);
     edge(
@@ -210,11 +244,19 @@ export function network(pieces, step = 1) {
       (kind === "stairs" ? 2 * rise : rise) + length(nodes[a].p, nodes[b].p),
     );
   }
+  const connectors = [];
   for (const p of pieces.filter(
     (p) => p.kind === "stairs" || p.kind === "lift",
   )) {
     const c = midpoint(p.lo, p.hi),
       xz = [c[0], c[2]];
+    connectors.push({
+      kind: p.kind,
+      lo: [p.lo[0], p.lo[2]],
+      hi: [p.hi[0], p.hi[2]],
+      from: p.lo[1],
+      to: p.hi[1],
+    });
     for (let f = 1; f < levels.length; f++) {
       if (p.lo[1] > levels[f - 1].y + 0.35 || p.hi[1] < levels[f].y - 0.35)
         continue;
@@ -224,12 +266,25 @@ export function network(pieces, step = 1) {
         connect(a, b, p.kind);
     }
   }
-  const g = { nodes, levels, links, adj, nearest, connect, x0, z0, w, h, step };
+  const g = {
+    nodes,
+    levels,
+    links,
+    connectors,
+    adj,
+    nearest,
+    connect,
+    x0,
+    z0,
+    w,
+    h,
+    step,
+  };
   attachAttributes(g, pieces);
   return g;
 }
 // Dijkstra with a binary heap; vertical edges carry model costs in equivalent metres.
-export function route(g, start, goal, policy = "all") {
+function spread(g, start, policy, goal, visit) {
   const d = g.nodes.map(() => Infinity),
     heap = [[0, start]];
   d[start] = 0;
@@ -254,6 +309,7 @@ export function route(g, start, goal, policy = "all") {
       const n = cost + e.cost;
       if (n >= d[e.to]) continue;
       d[e.to] = n;
+      visit?.(i, e);
       let j = heap.length;
       while (j > 0 && heap[(j - 1) >> 1][0] > n) {
         heap[j] = heap[(j - 1) >> 1];
@@ -262,6 +318,19 @@ export function route(g, start, goal, policy = "all") {
       heap[j] = [n, e.to];
     }
   }
+  return d;
+}
+// Model cost and metres walked to every point. Unreachable points stay Infinity.
+export function reach(g, start, policy = "all") {
+  const metres = g.nodes.map(() => Infinity);
+  metres[start] = 0;
+  const cost = spread(g, start, policy, null, (i, e) => {
+    metres[e.to] = metres[i] + (e.kind === "walk" ? g.step : 0);
+  });
+  return { cost, metres };
+}
+export function route(g, start, goal, policy = "all") {
+  const d = spread(g, start, policy, goal);
   if (!Number.isFinite(d[goal])) return null;
   // Among equal-cost paths prefer fewer changes in heading.
   const states = new Map([[start, new Map([["start", { turns: 0 }]])]]);

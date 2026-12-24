@@ -355,16 +355,20 @@ export function attachAttributes(g, pieces) {
     }
   }
 }
+// source is manual, conflict, assumed, unknown or the IFC property that was read.
 export function doorValue(d, profile) {
   const manual = profile.doorEdits?.[d.index];
   if (Number.isFinite(manual) && manual > 0)
-    return { value: manual, source: "수동" };
-  if (d.conflict) return { value: null, source: "미상 · 속성 확인" };
+    return { value: manual, source: "manual" };
+  if (d.conflict) return { value: null, source: "conflict" };
   if (d.clear) return d.clear;
   if (d.overall && profile.useOverall) return d.overall;
-  if (profile.fillMissing) return { value: profile.door, source: "수동 대체" };
-  return { value: null, source: "미상" };
+  if (profile.fillMissing) return { value: profile.door, source: "assumed" };
+  return { value: null, source: "unknown" };
 }
+// Staff and robots may cross rooms that the file marks as not public.
 export function roomValue(room, profile) {
-  return profile.spaceEdits?.[room.index] ?? room.public;
+  return (
+    profile.spaceEdits?.[room.index] ?? (profile.staff ? true : room.public)
+  );
 }

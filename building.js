@@ -6,6 +6,7 @@ import {
 } from "./mobility.js";
 import * as T from "./three.module.min.js";
 import { network } from "./building-core.js";
+import { openIfc } from "./model-file.js";
 import { length } from "./geometry.js";
 const $ = (id) => document.getElementById(id),
   map = $("plan"),
@@ -525,34 +526,9 @@ async function load(file, sample = false) {
   document.querySelector("article").inert = true;
   $("save").disabled = true;
   try {
-    if (file && file.size > 20000000)
-      throw Error("20 MB 이하의 IFC 파일을 선택하세요.");
-    const bytes = new Uint8Array(
-      await (file
-        ? file.arrayBuffer()
-        : fetch(sample ? "/doors.ifc" : "/example.ifc").then((r) =>
-            r.arrayBuffer(),
-          )),
+    const model = await openIfc(
+      file ?? (sample ? "./doors.ifc" : "./example.ifc"),
     );
-    if (!new TextDecoder().decode(bytes.slice(0, 100)).includes("ISO-10303-21"))
-      throw Error("STEP 형식의 IFC 파일이 필요합니다.");
-    const model = await new Promise((resolve, reject) => {
-      const worker = new Worker("/ifc-worker.js", { type: "module" });
-      const done = (error, data) => {
-        clearTimeout(timer);
-        worker.terminate();
-        if (error) reject(Error(error));
-        else resolve(data);
-      };
-      const timer = setTimeout(
-        () => done("IFC 처리 시간이 초과되었습니다."),
-        30000,
-      );
-      worker.onmessage = (e) => done(e.data.error, e.data.pieces);
-      worker.onerror = () =>
-        done("IFC 모듈을 불러오지 못했습니다. npm ci 설치를 확인하세요.");
-      worker.postMessage(bytes, [bytes.buffer]);
-    });
     reset(
       model,
       file
