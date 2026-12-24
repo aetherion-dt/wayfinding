@@ -49,6 +49,11 @@ with visit() as v:
     page.mouse.click(box["x"] + box["width"] * 0.1, box["y"] + box["height"] * 0.3)
     assert loc("#roomRows [aria-expanded=true]").count() == 1
     v.fits()
+    # A room on another floor than the one on screen brings all floors back.
+    floors = loc("#stage [role=group] [aria-pressed=true]")
+    assert floors.inner_text() == "2층"
+    loc("#roomRows .line", has_text="301").click()
+    assert floors.inner_text() == "전체"
 
     # Two points on the file with stairs and lifts.
     page.select_option("#source", "levels")
@@ -58,6 +63,8 @@ with visit() as v:
     base = export()
     assert base["cost"] == 54 and base["walk"] == 46
     assert {n[2] for n in base["path"]} == {1, 2, 3}
+    labels = loc("#signs button").all_inner_texts()
+    assert len(set(labels)) == len(labels) > 3, labels
     page.select_option("#policy", "stairs")
     stairs = export()
     assert stairs["cost"] == 62 and any(s["arrow"] == "ST" for s in stairs["signs"])
@@ -208,6 +215,14 @@ with visit(width=390, height=844, lang="ja", has_touch=True, is_mobile=True) as 
         for name in ("doors", "points", "rooms"):
             page.click("#tab-" + name)
             v.fits()
+    # Pressing a room low in the list leaves the list where it is.
+    rows = page.locator("#roomRows .line")
+    for n in (-1, 25):
+        row = rows.nth(n)
+        row.evaluate("(e) => e.scrollIntoView({ block: 'end' })")
+        before = row.bounding_box()["y"]
+        row.click(position={"x": 20, "y": 20})
+        assert abs(row.bounding_box()["y"] - before) < 1.5, n
     # The drawing stays on screen while the list scrolls.
     page.locator("#roomRows .line").last.scroll_into_view_if_needed()
     box = page.locator("#stage").bounding_box()

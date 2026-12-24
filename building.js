@@ -7,12 +7,13 @@ import {
   explain,
   itinerary,
   repairs,
+  roomAt,
   roomPoint,
   survey,
   transferKey,
 } from "./mobility.js";
 import { keep, kept, openIfc, openSample } from "./model-file.js";
-import { $, download, el, icon, link } from "./shell.js";
+import { $, download, el, icon, link, refill } from "./shell.js";
 import { stage } from "./stage.js";
 import {
   barrierText,
@@ -25,6 +26,7 @@ import {
   roomName,
   roomOf,
   roomTitle,
+  walksOn,
 } from "./wording.js";
 
 const samples = {
@@ -237,7 +239,8 @@ function roomPanel() {
       : []),
   );
   const held = chosen?.room;
-  $("roomRows").replaceChildren(
+  refill(
+    $("roomRows"),
     ...g.levels.flatMap((_, f) => {
       const own = rows.filter((r) => roomOf(g, r.room).f === f);
       return own.length
@@ -281,7 +284,10 @@ function roomRow(row, expanded, p) {
       className: "line",
       "aria-expanded": String(expanded),
       "data-room": row.room,
-      onclick: () => openRoom(expanded ? null : row.room),
+      onclick: () =>
+        stay(`[data-room="${row.room}"]`, () =>
+          openRoom(expanded ? null : row.room),
+        ),
     },
     el("span", { textContent: roomTitle(room) }),
     el(
@@ -387,6 +393,14 @@ function focusRow() {
     : `[data-door="${chosen?.door}"]`;
   document.querySelector(id)?.focus({ preventScroll: true });
 }
+/* Opening a row closes the one that was open. When that one is further up, the
+   pressed row would slide away from the pointer. */
+function stay(row, change) {
+  const top = () => document.querySelector(row)?.getBoundingClientRect().top;
+  const before = top();
+  change();
+  scrollBy(0, top() - before);
+}
 function openRoom(room) {
   chosen = room ? { room } : null;
   roomPanel();
@@ -477,7 +491,8 @@ function doorPanel() {
     list = all;
     filter.value = "all";
   }
-  $("doorRows").replaceChildren(
+  refill(
+    $("doorRows"),
     ...(list.length
       ? list.map((d) => doorRow(d, held === d.index, p))
       : [
@@ -520,7 +535,10 @@ function doorRow(d, expanded, p) {
       className: "line",
       "aria-expanded": String(expanded),
       "data-door": d.index,
-      onclick: () => openDoor(expanded ? null : d.index),
+      onclick: () =>
+        stay(`[data-door="${d.index}"]`, () =>
+          openDoor(expanded ? null : d.index),
+        ),
     },
     el(
       "span",
@@ -678,12 +696,14 @@ function pointPanel() {
   deskInfo();
   $("position").textContent = floorName(g.nodes[first].f);
   $("signs").replaceChildren(
-    ...(result?.signs ?? []).map((s) =>
+    ...(result?.signs ?? []).map((s, i) =>
       el("button", {
         type: "button",
         textContent:
-          floorName(g.nodes[s.node].f) +
-          " " +
+          `${i + 1} · ${floorName(g.nodes[s.node].f)} ` +
+          (roomAt(g, s.node)
+            ? roomTitle(roomOf(g, roomAt(g, s.node))) + " "
+            : "") +
           s.arrow +
           (s.target === g.nodes[s.node].f ? "" : " → " + floorName(s.target)),
         onclick: () => {
@@ -698,7 +718,8 @@ function pointPanel() {
     `${g.links.length} links between floors`,
     `階をつなぐ所 ${g.links.length}か所`,
   );
-  $("links").replaceChildren(
+  refill(
+    $("links"),
     ...g.links.map((l) =>
       el(
         "li",
@@ -857,12 +878,18 @@ function scene(look) {
   if (tab === "points") {
     routes = result ? [{ steps: result.steps }] : [];
     pins = [
-      { node: first, hollow: true, label: T("출발", "Start", "出発") },
+      {
+        node: first,
+        hollow: true,
+        label: T("출발", "Start", "出発"),
+        mark: result && "1",
+      },
       { node: last, label: T("도착", "Goal", "到着") },
     ];
+    // The numbers of the list of signs; the first one is the start.
     marks = (result?.signs ?? [])
-      .slice(1)
-      .map((s) => ({ node: s.node, text: s.arrow }));
+      .map((s, i) => ({ node: s.node, text: String(i + 1) }))
+      .slice(1);
     now = result
       ? metres(result.walk) +
         " · " +
@@ -884,6 +911,8 @@ function scene(look) {
       found = explain(g, { room: begin }, { room: chosen.room }, "all", p);
       const way = found.result ?? found.relaxed;
       if (way) {
+        if (view.floor() != null && !walksOn(g, way, view.floor()))
+          view.show(null);
         start.node = way.path[0];
         routes = [
           {
@@ -1155,6 +1184,19 @@ function controls() {
   $("outage").disabled = !g.links.some((l) => l.kind === "lift");
   face();
 }
+// Where the page starts on a plan: its two corners and its entrance.
+const start = (end) =>
+  end
+    ? g.nearest(g.levels.length - 1, [g.x0 + g.w * 0.92, g.z0 + g.h * 0.12])
+    : g.nearest(0, [g.x0 + g.w * 0.08, g.z0 + g.h * 0.88]);
+function entrance() {
+  const pool = spaces().filter((r) => roomPoint(g, r) != null);
+  return (
+    pool.find((r) => source === "office" && r.name === "112") ??
+    pool.find((r) => roomValue(r, {}) !== false) ??
+    pool[0]
+  )?.index;
+}
 function reset(model, name) {
   const graph = network(model, +$("grid").value);
   if (model !== parts) {
@@ -1170,14 +1212,9 @@ function reset(model, name) {
   source = name;
   chosen = null;
   joining = null;
-  first = g.nearest(0, [g.x0 + g.w * 0.08, g.z0 + g.h * 0.88]);
-  last = g.nearest(g.levels.length - 1, [g.x0 + g.w * 0.92, g.z0 + g.h * 0.12]);
-  const pool = spaces().filter((r) => roomPoint(g, r) != null);
-  begin = (
-    pool.find((r) => name === "office" && r.name === "112") ??
-    pool.find((r) => roomValue(r, {}) !== false) ??
-    pool[0]
-  )?.index;
+  first = start(0);
+  last = start(1);
+  begin = entrance();
   view.load(g);
   controls();
   if (begin) rows = survey(g, { room: begin }, "all", rules());

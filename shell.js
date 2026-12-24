@@ -129,6 +129,12 @@ export function el(tag, props = {}, ...children) {
   node.append(...children.filter((c) => c != null && c !== false));
   return node;
 }
+/* Taking the focused row out of a list makes the browser lay out the page while
+   the list is empty, which pulls a long page up. So the focus leaves first. */
+export function refill(list, ...rows) {
+  if (list.contains(document.activeElement)) document.activeElement.blur();
+  list.replaceChildren(...rows);
+}
 export function download(name, data) {
   const a = el("a", {
     download: name,
