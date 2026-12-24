@@ -564,7 +564,8 @@ function scene() {
   // Mark only the doors that matter here: closed by hand, or stopping a robot.
   const doors = new Map(closed.map((d) => [d, "closed"]));
   for (const r of plan.robots)
-    for (const b of r.barriers ?? []) if (b.door) doors.set(b.door, b.type);
+    for (const b of r.barriers ?? [])
+      if (b.door) doors.set(b.door, /^ste/.test(b.type) ? "narrow" : b.type);
   view.set({
     outage: $("outage").checked,
     doors,
@@ -794,7 +795,7 @@ function controls() {
         "Sample building (synthetic)",
         "サンプル建物（合成）",
       )
-    : T("내 IFC 파일", "Your IFC file", "開いたIFCファイル");
+    : T("내 도면", "Your plan", "自分の図面");
   face();
 }
 $("outage").onchange = $("width").onchange = () => compute(true);
@@ -815,7 +816,7 @@ $("add").onclick = () => {
 };
 $("reset").onclick = () => {
   jobs = first();
-  closed = [];
+  closed = recorded();
   editing = null;
   $("outage").checked = false;
   $("width").value = 0.6;
@@ -890,6 +891,9 @@ function first() {
       : []),
   ];
 }
+// Doors that a drawn plan records as closed.
+const recorded = () =>
+  (g.meta?.doors ?? []).filter((d) => d.closed).map((d) => d.index);
 async function start() {
   const asked = new URLSearchParams(location.search),
     shared = ["jobs", "width", "lift", "closed", "alone"].some((k) =>
@@ -924,6 +928,7 @@ async function start() {
     ? rooms().find((r) => r.name === "113").index
     : rooms().find((r) => roomPoint(g, r, 0.6) != null).index;
   jobs = first();
+  closed = recorded();
   if (shared) recall(asked);
   view.load(g);
   controls();

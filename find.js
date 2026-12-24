@@ -2,8 +2,8 @@ import { doorValue } from "./attributes.js";
 import { network } from "./building-core.js";
 import { directions } from "./directions.js";
 import { T, onLang } from "./lang.js";
-import { explain, roomPoint } from "./mobility.js";
-import { keep, kept, openIfc, openSample } from "./model-file.js";
+import { doorIssue, explain, roomPoint } from "./mobility.js";
+import { keep, kept, openFile, openSample } from "./model-file.js";
 import { $, el, icon } from "./shell.js";
 import { stage } from "./stage.js";
 import {
@@ -11,6 +11,7 @@ import {
   doorOf,
   doorTitle,
   floorName,
+  gridNote,
   metres,
   noWay,
   roomOf,
@@ -297,16 +298,12 @@ function draw() {
   const used = new Set(found.result?.steps.flatMap((e) => e.doors ?? []));
   const doors = new Map();
   for (const d of g.meta?.doors ?? []) {
-    const { value } = doorValue(d, profile);
-    const state = closed.includes(d.index)
-      ? "closed"
-      : profile.width && value == null
-        ? "unknown"
-        : profile.width && value < profile.width
-          ? "narrow"
-          : used.has(d.index)
-            ? "used"
-            : null;
+    const issue = doorIssue(d, profile)?.type;
+    const state = !issue
+      ? used.has(d.index) && "used"
+      : /^ste/.test(issue)
+        ? "narrow"
+        : issue;
     if (state) doors.set(d.index, state);
   }
   // Without a route, show the way that would open if the obstacle went away.
@@ -521,13 +518,14 @@ function controls() {
         "Sample: synthetic three-floor office",
         "サンプル：合成の3階建てオフィス",
       )
-    : T("내 IFC 파일", "Your IFC file", "開いたIFCファイル");
+    : T("내 도면", "Your plan", "自分の図面");
   const count = (n) => n.toLocaleString("en-US");
   $("buildingNote").textContent = T(
     `${g.levels.length}개 층 · 공간 ${count(g.meta?.spaces.length ?? 0)}곳 · 문 ${count(g.meta?.doors.length ?? 0)}개`,
     `${g.levels.length} floors · ${count(g.meta?.spaces.length ?? 0)} rooms · ${count(g.meta?.doors.length ?? 0)} doors`,
     `${g.levels.length}階分 · 部屋 ${count(g.meta?.spaces.length ?? 0)} · 扉 ${count(g.meta?.doors.length ?? 0)}`,
   );
+  if (g.meta?.plan?.moved) $("buildingNote").textContent += gridNote(g);
   $("sample").hidden = sample;
 }
 for (const id of ["from", "to"])
@@ -563,7 +561,8 @@ function start(pieces, isSample) {
   const next = network(pieces, 1);
   g = next;
   sample = isSample;
-  closed = [];
+  // Doors that the plan itself records as closed.
+  closed = (g.meta?.doors ?? []).filter((d) => d.closed).map((d) => d.index);
   outage = false;
   const rooms = (g.meta?.spaces ?? []).filter(
     (s) => s.f != null && roomPoint(g, s) != null,
@@ -601,10 +600,11 @@ function start(pieces, isSample) {
     ? asked.get("who")
     : "foot";
   outage = asked.get("lift") === "off";
-  closed = (asked.get("closed") ?? "")
-    .split("-")
-    .map(Number)
-    .filter((n) => g.meta?.doors.some((d) => d.index === n && d.mapped));
+  if (isSample)
+    closed = (asked.get("closed") ?? "")
+      .split("-")
+      .map(Number)
+      .filter((n) => g.meta?.doors.some((d) => d.index === n && d.mapped));
   view.load(g);
   controls();
   update();
@@ -623,7 +623,7 @@ async function open(source, again) {
         ? null
         : kept();
     const pieces = source
-      ? await openIfc(source)
+      ? await openFile(source)
       : (own ?? (await openSample()));
     start(pieces, !source && !own);
     if (!own) keep(source ? pieces : null);

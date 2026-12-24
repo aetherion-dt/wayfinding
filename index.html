@@ -282,10 +282,10 @@
             <button
               id="open"
               type="button"
-              data-ko="내 IFC 파일 열기"
-              data-ja="自分のIFCを開く"
+              data-ko="내 도면 열기"
+              data-ja="自分の図面を開く"
             >
-              Open my IFC file
+              Open my plan
             </button>
             <button
               id="sample"
@@ -296,19 +296,20 @@
             >
               Back to the sample
             </button>
-            <input id="pick" type="file" accept=".ifc" hidden />
+            <input id="pick" type="file" accept=".ifc,.json" hidden />
           </div>
           <div id="fileMessage" class="message bad" role="alert" hidden></div>
         </section>
       </div>
       <footer>
         <p
-          data-ko="예시 건물은 이 저장소에서 만든 합성 3층 사무실입니다. 거리는 도면 위 1 m 격자를 따라 계산한 값이며 실측값이 아닙니다. 접근성 적합 판정이나 대피 안내로 쓸 수 없습니다."
-          data-ja="サンプルは、このリポジトリで作成した合成の3階建てオフィスです。距離は図面上の1 mグリッドに沿った計算値で、実測値ではありません。バリアフリー適合の判定や避難案内には使えません。"
+          data-ko="예시 건물은 이 저장소에서 만든 합성 3층 사무실입니다. 거리는 도면 위 1 m 격자(직접 그린 도면은 0.5 m)를 따라 계산한 값이며 실측값이 아닙니다. 접근성 적합 판정이나 대피 안내로 쓸 수 없습니다."
+          data-ja="サンプルは、このリポジトリで作成した合成の3階建てオフィスです。距離は図面上の1 mグリッド（自分で描いた図面は0.5 m）に沿った計算値で、実測値ではありません。バリアフリー適合の判定や避難案内には使えません。"
         >
           The sample is a synthetic three-floor office made for this project.
-          Distances follow a 1 m grid over the plan; nothing was measured on
-          site. This is not an accessibility certificate or an evacuation plan.
+          Distances follow a 1 m grid over the plan (0.5 m for a drawn one);
+          nothing was measured on site. This is not an accessibility certificate
+          or an evacuation plan.
         </p>
         <p
           data-ko="휠체어는 유효 폭 0.90 m와 단차 없는 길을 기준으로 합니다. 내 파일은 이 브라우저 안에서만 읽고 어디에도 보내지 않습니다."

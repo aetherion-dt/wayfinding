@@ -145,7 +145,7 @@ with visit() as v:
     # Own files: the same result as the sample, and a bad file changes nothing.
     page.select_option("#width", "0")
     page.set_input_files("#file", "example.ifc")
-    expect(loc("#source option:checked")).to_have_text("내 IFC 파일")
+    expect(loc("#source option:checked")).to_have_text("내 도면")
     assert export() == base
     page.set_input_files("#file", {"name": "bad.ifc", "mimeType": "text/plain", "buffer": b"x"})
     expect(loc("#message")).to_be_visible()
@@ -190,7 +190,7 @@ with visit() as v:
     walk("—")
     # The same file opened by hand starts without the two assumptions.
     page.set_input_files("#file", "doors.ifc")
-    expect(loc("#source option:checked")).to_have_text("내 IFC 파일")
+    expect(loc("#source option:checked")).to_have_text("내 도면")
     assert not page.is_checked("#useOverall") and not page.is_checked("#fillMissing")
 
     # Rooms beside a door: found across rotations, or refused with a reason.

@@ -2,6 +2,7 @@ import { doorValue, roomValue } from "./attributes.js";
 import { network } from "./building-core.js";
 import { T, onLang } from "./lang.js";
 import {
+  doorIssue,
   accessibleRoute,
   defaultDesk,
   explain,
@@ -12,7 +13,7 @@ import {
   survey,
   transferKey,
 } from "./mobility.js";
-import { keep, kept, openIfc, openSample } from "./model-file.js";
+import { keep, kept, openFile, openIfc, openSample } from "./model-file.js";
 import { $, address, download, el, icon, link, refill } from "./shell.js";
 import { stage } from "./stage.js";
 import {
@@ -104,6 +105,10 @@ function rules() {
     ...Object.fromEntries(choices.map((key) => [key, +$(key).value])),
     outage: $("outage").checked,
     staff: $("staff").checked,
+    // Doors that a drawn plan records as closed.
+    closed: portals()
+      .filter((d) => d.closed)
+      .map((d) => d.index),
   };
 }
 
@@ -127,8 +132,10 @@ const usual = (id) =>
       ? !!samples[source]?.assume && id !== "restrictUnknown"
       : switches.includes(id)
         ? false
-        : ([...$(id).options].find((o) => o.defaultSelected) ?? $(id).options[0])
-            .value;
+        : (
+            [...$(id).options].find((o) => o.defaultSelected) ??
+            $(id).options[0]
+          ).value;
 const written = (edits) =>
   Object.entries(edits)
     .map(([index, value]) => index + "-" + value)
@@ -148,7 +155,10 @@ function share() {
   const values = {
     from: begin === entrance() ? null : roomOf(g, begin).name,
     ...Object.fromEntries(
-      settings.map((id) => [id, $(id).value === usual(id) ? null : $(id).value]),
+      settings.map((id) => [
+        id,
+        $(id).value === usual(id) ? null : $(id).value,
+      ]),
     ),
     ...Object.fromEntries(
       switches.map((id) => [
@@ -947,9 +957,8 @@ function scene(look) {
     c = view.colors();
   const doors = new Map();
   for (const d of portals()) {
-    const { value } = doorValue(d, p);
-    if (p.width && value == null) doors.set(d.index, "unknown");
-    else if (p.width && value < p.width) doors.set(d.index, "narrow");
+    const issue = doorIssue(d, p)?.type;
+    if (issue) doors.set(d.index, /^ste/.test(issue) ? "narrow" : issue);
   }
   const rooms = new Map();
   let routes = [],
@@ -1242,12 +1251,7 @@ function controls() {
   select.replaceChildren(
     ...Object.entries(samples).map(([key, s]) => new Option(s.name(), key)),
     ...(source === "own"
-      ? [
-          new Option(
-            T("내 IFC 파일", "Your IFC file", "開いたIFCファイル"),
-            "own",
-          ),
-        ]
+      ? [new Option(T("내 도면", "Your plan", "自分の図面"), "own")]
       : []),
   );
   select.value = source;
@@ -1290,6 +1294,9 @@ function reset(model, name) {
     if (sample) $("width").value = sample.width;
   }
   g = graph;
+  // A drawn plan comes with the grid that fits its doors.
+  $("grid").disabled = !!g.meta?.plan;
+  if (g.meta?.plan) $("grid").value = g.step;
   parts = model;
   source = name;
   chosen = null;
@@ -1318,7 +1325,7 @@ async function load(name, file) {
   );
   try {
     const model = file
-      ? await openIfc(file)
+      ? await openFile(file)
       : name === "own"
         ? kept()
         : await samples[name].read();

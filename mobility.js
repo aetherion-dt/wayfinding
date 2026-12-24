@@ -68,6 +68,43 @@ function locate(g) {
 // The room a walking point belongs to, or null in unnamed areas.
 export const roomAt = (g, i) => locate(g).nodes[i][0] ?? null;
 
+// What stops somebody at a door, or null. Steps and slopes come with drawn
+// plans; an IFC file has neither, so there one assumption covers the building.
+export function doorIssue(d, profile) {
+  if (profile.closed?.includes(d.index))
+    return { type: "closed", door: d.index };
+  if (!profile.width) return null;
+  if (d.step) return { type: "step", door: d.index };
+  if (d.slope > 8) return { type: "steep", door: d.index, value: d.slope };
+  const { value } = doorValue(d, profile);
+  return value == null
+    ? { type: "unknown", door: d.index }
+    : value < profile.width
+      ? { type: "narrow", door: d.index, value }
+      : null;
+}
+
+// Points in the opening of a door: whether somebody fits there is up to the
+// width of the door, so its frame does not count as a wall.
+const framed = new WeakMap();
+function doorway(g, i) {
+  if (!framed.has(g)) framed.set(g, new Map());
+  const known = framed.get(g);
+  if (!known.has(i)) {
+    const { p, f } = g.nodes[i];
+    known.set(
+      i,
+      (g.meta?.doors ?? []).some((d) => {
+        if (d.f !== f) return false;
+        const v = p.map((n, a) => n - d.center[a]);
+        const at = (axis) => Math.abs(v[0] * axis[0] + v[1] * axis[1]);
+        return at(d.normal) < 0.6 && at(d.along) < d.span / 2;
+      }),
+    );
+  }
+  return known.get(i);
+}
+
 /* Keep only the steps this person or robot can take. With a penalty, steps
    that break a rule someone could change stay in, cost that much more and
    carry the rule in `issues`: a closed or narrow door, a room that is not
@@ -76,17 +113,7 @@ export function filterGraph(g, profile = {}, penalty = null) {
   const { width = 0, door = 1, sill = 0, outage = false, slope = 0 } = profile;
   const portals = g.meta?.doors ?? [];
   const spaces = g.meta?.spaces ?? [];
-  const shut = new Set(profile.closed ?? []);
-  const doorIssue = portals.map((d) => {
-    if (shut.has(d.index)) return { type: "closed", door: d.index };
-    if (!width) return null;
-    const { value } = doorValue(d, profile);
-    return value == null
-      ? { type: "unknown", door: d.index }
-      : value < width
-        ? { type: "narrow", door: d.index, value }
-        : null;
-  });
+  const issueAt = portals.map((d) => doorIssue(d, profile));
   const excluded = new Map(
     spaces
       .filter(
@@ -106,7 +133,7 @@ export function filterGraph(g, profile = {}, penalty = null) {
         : slope > 8
           ? { type: "assumed-slope" }
           : null;
-  if (!width && !outage && !excluded.size && !shut.size) return g;
+  if (!width && !outage && !excluded.size && !profile.closed?.length) return g;
   const soft = penalty != null;
   const clear = width && clearance(g, width);
   const rooms = excluded.size && locate(g);
@@ -115,7 +142,7 @@ export function filterGraph(g, profile = {}, penalty = null) {
       (soft ||
         (!assumed &&
           !(rooms && rooms.nodes[i].some((r) => excluded.has(r))))) &&
-      (!width || clear.node(i)),
+      (!width || clear.node(i) || (soft && doorway(g, i))),
   );
   const adj = g.adj.map((edges, i) => {
     if (!valid[i]) return [];
@@ -149,8 +176,13 @@ export function filterGraph(g, profile = {}, penalty = null) {
               issues.push(excluded.get(r));
         }
         for (const index of e.doors ?? [])
-          if (doorIssue[index - 1]) issues.push(doorIssue[index - 1]);
-        if (width && !clear.edge(i, e)) continue;
+          if (issueAt[index - 1]) issues.push(issueAt[index - 1]);
+        if (
+          width &&
+          !clear.edge(i, e) &&
+          !(soft && (doorway(g, i) || doorway(g, e.to)))
+        )
+          continue;
       }
       if (!issues.length) kept.push(e);
       else if (soft)

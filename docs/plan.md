@@ -16,6 +16,16 @@ Open an IFC file on the [plan check](../building.html) page, or start with one o
 
 Units written on a property win over the units of the project. A width whose unit cannot be resolved stays unknown.
 
+## Plans drawn in Floorplan Engine
+
+Routes, Plan check and Robots also open the JSON file that Floorplan Engine saves (`"schema": "floorplan/1"`): one floor of rectangles in millimetres, doors on the shared walls, furniture. [plan-file.js](../plan-file.js) turns it into the same shapes as an IFC file.
+
+- A door keeps its clear width, step, slope and whether it is closed. A step or a slope above 8% stops wheels. A missing width stays unknown.
+- Walls have no thickness in the file and are drawn 4 cm thick. Furniture blocks the way like a column.
+- The grid is 0.5 m (1 m above 6,000 m²). Its lines are laid through the doors and narrow passages; a door between two lines moves along its wall to the nearest one, and the page says how many moved and how far. Passages that no line fits are missed, never the other way round.
+- Robots keep 1 m between their middles, as on the 1 m grid.
+- A drawing with a fault is refused with the name of the room or the number of the door.
+
 ## Routes
 
 The floor becomes a grid of 0.5, 1 or 2 m with moves in four directions. Dijkstra finds the cheapest route; among equals the one with fewer turns wins. The cost is the distance on the floor plus the height difference, which counts twice on stairs. Both ends run to the edge of a room, so a trip measures the same there and back.

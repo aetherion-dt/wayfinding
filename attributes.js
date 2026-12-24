@@ -280,13 +280,12 @@ function crosses(d, p, q) {
     b = offset(q, d.center);
   const x = dot(a, d.normal),
     y = dot(b, d.normal);
-  if (Math.abs(x - y) < eps) return false;
+  // A point exactly in the door belongs to one side, so a door counts once.
+  if (x > -eps === y > -eps) return false;
   const t = x / (x - y);
   return (
-    t >= -eps &&
-    t <= 1 + eps &&
     Math.abs(dot(a, d.along) * (1 - t) + dot(b, d.along) * t) <=
-      d.span / 2 + eps
+    d.span / 2 + eps
   );
 }
 export function attachAttributes(g, pieces) {

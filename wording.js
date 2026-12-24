@@ -26,6 +26,13 @@ const known = {
   Kitchen: ["탕비실", "給湯室"],
   Pantry: ["다과실", "パントリー"],
   Store: ["창고", "倉庫"],
+  Reception: ["접수처", "受付"],
+  "Waiting room": ["대기실", "待合室"],
+  "Treatment 1": ["처치실 1", "処置室 1"],
+  "Treatment 2": ["처치실 2", "処置室 2"],
+  Toilet: ["화장실", "トイレ"],
+  "Staff room": ["직원실", "職員室"],
+  Storage: ["창고", "倉庫"],
 };
 export function roomName(room) {
   const raw = room.description || room.name || "";
@@ -39,7 +46,11 @@ export const roomNumber = (room) =>
 export const roomTitle = (room) =>
   [roomNumber(room), roomName(room)].filter(Boolean).join(" ");
 export const floorName = (f) => T(f + 1 + "층", f + 1 + "F", f + 1 + "階");
-export const metres = (v, digits = 0) => v.toFixed(digits) + " m";
+// Half metres appear on the finer grid of a drawn plan.
+export const metres = (
+  v,
+  digits = Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0,
+) => v.toFixed(digits) + " m";
 export const list = (items) => items.join(T(", ", ", ", "、"));
 
 export const roomOf = (g, index) => g.meta.spaces[index - 1];
@@ -57,6 +68,14 @@ export function doorPlace(g, door) {
 }
 export const doorTitle = (g, door) =>
   "D" + door.index + " " + doorPlace(g, door);
+
+// Doors of a drawn plan sit on the lines of the grid that routes run on.
+export const gridNote = ({ meta, step }) =>
+  T(
+    ` · 문 ${meta.plan.moved}개를 ${step} m 격자에 맞춰 최대 ${metres(meta.plan.most, 2)} 옮겨 계산`,
+    ` · ${meta.plan.moved} doors moved by up to ${metres(meta.plan.most, 2)} to fit the ${step} m grid`,
+    ` · 扉${meta.plan.moved}か所を ${step} m グリッドに合わせ、最大 ${metres(meta.plan.most, 2)} ずらして計算`,
+  );
 
 // One sentence per obstacle, ready to stand alone.
 export function barrierText(g, b, width) {
@@ -80,6 +99,18 @@ export function barrierText(g, b, width) {
         `문 ${name}: 닫혀 있습니다.`,
         `Door ${name} is closed.`,
         `扉 ${name} が閉まっています。`,
+      );
+    if (b.type === "step")
+      return T(
+        `문 ${name}: 단차가 있어 바퀴로는 지날 수 없습니다.`,
+        `Door ${name} has a step, which stops wheels.`,
+        `扉 ${name} には段差があり、車輪では通れません。`,
+      );
+    if (b.type === "steep")
+      return T(
+        `문 ${name}: 경사 ${b.value}%. 바퀴로는 8%까지만 지날 수 있다고 봅니다.`,
+        `Door ${name} slopes by ${b.value}%. Wheels are held to be stopped above 8%.`,
+        `扉 ${name} の勾配は ${b.value}% です。車輪では8%までとみなします。`,
       );
     if (b.type === "unknown")
       return T(

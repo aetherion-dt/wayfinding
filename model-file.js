@@ -1,4 +1,5 @@
 import { T, lang } from "./lang.js";
+import { readPlan } from "./plan-file.js";
 
 // A parsed model is a list of shapes in local metres. Files keep each vertex
 // once, in tenths of a millimetre, so the sample opens without the IFC parser.
@@ -73,6 +74,11 @@ export async function openSample() {
       ),
     );
   return unpack(await reply.json());
+}
+// What a visitor picks: an IFC model or a plan drawn in Floorplan Engine.
+export async function openFile(file) {
+  const plan = /^\s*[{[]/.test(await file.slice(0, 200).text());
+  return plan ? unpack(readPlan(await file.text())) : openIfc(file);
 }
 // Parses in a separate worker. The file never leaves this browser.
 export async function openIfc(source) {

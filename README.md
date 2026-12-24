@@ -27,7 +27,7 @@ For a static host, `npm run build` copies the listed files and the licences of t
 
 | Page | Question | You give | You get |
 |---|---|---|---|
-| Routes | How do I get there, and what stops me? | two rooms, or your IFC | steps, metres, the doors in the way |
+| Routes | How do I get there, and what stops me? | two rooms, or your own plan (IFC, or a file saved in Floorplan Engine) | steps, metres, the doors in the way |
 | [Plan check](docs/plan.md) | Which rooms can nobody reach? | IFC, a width | all rooms, the doors to measure or widen first, CSV and JSON |
 | [Robots](docs/robots.md) | Who waits for whom? | delivery, cleaning and patrol jobs | a timetable without meetings, delays with their cause, JSON |
 | [Arrivals](docs/arrivals.md) | Will everyone be on time? | arrivals, desk, lifts, exit lanes | where 240 visitors wait, the queue at the exit, JSON |
@@ -55,7 +55,7 @@ For a static host, `npm run build` copies the listed files and the licences of t
 
 ## Data and licences
 
-All plans and people are made for this project: `office.ifc` by [office-fixture.mjs](office-fixture.mjs), `doors.ifc` and its variants by [door-fixture.mjs](door-fixture.mjs), `example.ifc` by [sample_ifc.py](sample_ifc.py), the 30 car parks by [lab.py](lab.py). No measured or third-party data is included.
+All plans and people are made for this project: `office.ifc` by [office-fixture.mjs](office-fixture.mjs), `doors.ifc` and its variants by [door-fixture.mjs](door-fixture.mjs), `example.ifc` by [sample_ifc.py](sample_ifc.py), `clinic.json` with Floorplan Engine, the 30 car parks by [lab.py](lab.py). No measured or third-party data is included.
 
 Libraries: [three.js](https://github.com/mrdoob/three.js) (MIT) and [web-ifc](https://github.com/ThatOpen/engine_web-ifc) (MPL-2.0), both unchanged; glTF Validator (Apache-2.0) for tests; OR-Tools (Apache-2.0) only to regenerate the car parks.
 

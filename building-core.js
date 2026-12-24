@@ -111,6 +111,9 @@ export function network(pieces, step = 1) {
     "Check the grid spacing.",
     "グリッド間隔を確認してください。",
   );
+  // A drawn plan brings a grid that runs through its doors.
+  const own = pieces.find((p) => p.kind === "grid");
+  if (own) step = own.step;
   const metadata = pieces.find((p) => p.kind === "attributes");
   assert(
     !metadata ||
@@ -178,8 +181,16 @@ export function network(pieces, step = 1) {
     );
     floor.top = top;
     const supported = (p) => top.some((t) => onTriangle(p, t));
-    const nx = Math.floor(w / step),
-      nz = Math.floor(h / step),
+    const lines = (low, size, at) => {
+      if (at == null) {
+        const n = Math.floor(size / step);
+        return [n, low + (size - (n - 1) * step) / 2];
+      }
+      const first = at + Math.ceil((low - at) / step - 1e-9) * step;
+      return [Math.floor((low + size - first) / step + 1e-9) + 1, first];
+    };
+    const [nx, left] = lines(x0, w, own?.at[0]),
+      [nz, top_] = lines(z0, h, own?.at[1]),
       grid = new Map();
     assert(
       (top.length + floor.walls.length) * nx * nz <= 6000000,
@@ -189,10 +200,7 @@ export function network(pieces, step = 1) {
     );
     for (let j = 0; j < nz; j++)
       for (let i = 0; i < nx; i++) {
-        const p = [
-          x0 + (w - (nx - 1) * step) / 2 + i * step,
-          z0 + (h - (nz - 1) * step) / 2 + j * step,
-        ];
+        const p = [left + i * step, top_ + j * step];
         if (
           !supported(p) ||
           solids.some((lines) => inside(p, lines)) ||
