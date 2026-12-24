@@ -1,3 +1,5 @@
+import { T } from "./lang.js";
+
 // All coordinates are local metres. +x east, +z south, y up in the renderer.
 export const length = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const check = (ok, text) => {
@@ -11,7 +13,11 @@ export function readPlan(raw) {
   const { size, walls, pillars = [], start, goal, step = 2 } = raw;
   check(
     point(size) && size.every((v) => v >= 4 && v <= 500),
-    "도면 폭과 깊이는 4~500 m 범위여야 합니다.",
+    T(
+      "도면의 폭과 깊이는 4~500 m여야 합니다.",
+      "The plan must be 4 to 500 m wide and deep.",
+      "図面の幅と奥行きは4～500 mにしてください。",
+    ),
   );
   const inside = (p) => point(p) && p.every((v, i) => v >= 0 && v <= size[i]);
   check(
@@ -24,7 +30,11 @@ export function readPlan(raw) {
           l.every(inside) &&
           length(...l) > 0.001,
       ),
-    "벽 선분을 확인하세요. 최대 1,200개입니다.",
+    T(
+      "벽 선분을 확인해 주세요. 도면 안에 있어야 하고 1,200개까지 됩니다.",
+      "Check the wall lines. They must lie inside the plan, 1,200 at most.",
+      "壁の線分を確認してください。図面の中にあり、1,200本までです。",
+    ),
   );
   check(
     Array.isArray(pillars) &&
@@ -38,72 +48,120 @@ export function readPlan(raw) {
           p[2] <= 8 &&
           Number.isFinite(p[2]),
       ),
-    "기둥의 위치 또는 폭이 잘못되었습니다.",
+    T(
+      "기둥의 위치나 폭이 맞지 않습니다.",
+      "A pillar has a wrong position or width.",
+      "柱の位置または幅が正しくありません。",
+    ),
   );
   check(
     [start, goal].every((p) => p === undefined || inside(p)),
-    "출발점과 도착점은 도면 안에 있어야 합니다.",
+    T(
+      "출발점과 목적지는 도면 안에 있어야 합니다.",
+      "Start and goal must lie inside the plan.",
+      "出発点と目的地は図面の中に置いてください。",
+    ),
   );
   check(
     Number.isFinite(step) && step >= 0.5 && step <= 10,
-    "격자 간격은 0.5~10 m입니다.",
+    T(
+      "격자 간격은 0.5~10 m입니다.",
+      "The grid must be 0.5 to 10 m.",
+      "格子の間隔は0.5～10 mです。",
+    ),
   );
   return { size, walls, pillars, start, goal, step };
 }
-export function dxf(text, scale, layer, step) {
-  check([1, 0.001, 0.01, 0.3048].includes(scale), "단위를 선택하세요.");
+// DXF text is a list of pairs: a group code, then its value.
+function records(text) {
   const lines = text
     .trim()
     .split(/\r?\n/)
     .map((s) => s.trim());
+  const found = [];
   let active = false,
-    e = [],
-    segments = [],
-    ignored = 0;
-  const flush = () => {
-    if (!active || !e.length) return;
-    const val = (k) => e.find((p) => p[0] === k)?.[1];
-    if (layer && val(8) !== layer) return;
-    if (val(0) === "LINE")
+    unit;
+  for (let i = 0; i < lines.length - 1; i += 2) {
+    const code = +lines[i],
+      value = lines[i + 1];
+    if (code === 9 && value === "$INSUNITS") unit = +lines[i + 3];
+    if (code === 2 && value === "ENTITIES") active = true;
+    else if (code === 0 && value === "ENDSEC") active = false;
+    else if (active && code === 0) found.push([[code, value]]);
+    else if (active && found.length) found.at(-1).push([code, value]);
+  }
+  return { found, unit };
+}
+const value = (e, k) => e.find((p) => p[0] === k)?.[1];
+const drawn = (e) => ["LINE", "LWPOLYLINE"].includes(value(e, 0));
+export const units = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1 };
+/* What the drawing says about itself: its unit and the layers with lines. */
+export function dxfInfo(text) {
+  const { found, unit } = records(text),
+    layers = {};
+  for (const e of found.filter(drawn))
+    layers[value(e, 8)] = (layers[value(e, 8)] ?? 0) + 1;
+  return { scale: units[unit] ?? null, layers };
+}
+export function dxf(text, scale, layer, step) {
+  check(
+    Object.values(units).includes(scale),
+    T(
+      "도면의 단위를 골라 주세요.",
+      "Choose the unit of the drawing.",
+      "図面の単位を選んでください。",
+    ),
+  );
+  const segments = [];
+  let ignored = 0;
+  for (const e of records(text).found) {
+    const val = (k) => value(e, k);
+    if (layer && val(8) !== layer) continue;
+    if (!drawn(e)) {
+      ignored++;
+      continue;
+    }
+    if (val(0) === "LINE") {
       segments.push([
         [+val(10), +val(20)],
         [+val(11), +val(21)],
       ]);
-    else if (val(0) === "LWPOLYLINE") {
-      check(
-        !e.some(([k, v]) => k === 42 && +v !== 0),
-        "곡선은 CAD에서 직선으로 분할하세요.",
-      );
-      let pts = [];
-      for (const [k, v] of e) {
-        if (k === 10) pts.push([+v, NaN]);
-        if (k === 20 && pts.length) pts.at(-1)[1] = +v;
-      }
-      if (+val(70) & 1) pts.push(pts[0]);
-      for (let i = 1; i < pts.length; i++) segments.push([pts[i - 1], pts[i]]);
-    } else ignored++;
-  };
-  for (let i = 0; i < lines.length - 1; i += 2) {
-    let code = +lines[i],
-      v = lines[i + 1];
-    if (code === 0) {
-      flush();
-      e = [];
-      if (v === "ENDSEC") active = false;
+      continue;
     }
-    if (code === 2 && v === "ENTITIES") active = true;
-    if (active && !(code === 2 && v === "ENTITIES")) e.push([code, v]);
+    check(
+      !e.some(([k, v]) => k === 42 && +v !== 0),
+      T(
+        "곡선이 있습니다. CAD에서 직선으로 나눈 뒤 열어 주세요.",
+        "The drawing has curves. Split them into straight lines first.",
+        "曲線があります。CADで直線に分けてから開いてください。",
+      ),
+    );
+    const pts = [];
+    for (const [k, v] of e) {
+      if (k === 10) pts.push([+v, NaN]);
+      if (k === 20 && pts.length) pts.at(-1)[1] = +v;
+    }
+    if (+val(70) & 1) pts.push(pts[0]);
+    for (let i = 1; i < pts.length; i++) segments.push([pts[i - 1], pts[i]]);
   }
   check(
     segments.length && segments.length <= 1200,
-    "도면의 ENTITIES, 벽 레이어와 선분 수를 확인하세요.",
+    T(
+      "이 레이어에서 벽 선분을 찾지 못했거나 1,200개가 넘습니다.",
+      "This layer has no wall lines, or more than 1,200.",
+      "このレイヤーに壁の線分がないか、1,200本を超えています。",
+    ),
   );
   const pts = segments.flat(),
     xs = pts.map((p) => p[0]),
     ys = pts.map((p) => p[1]);
   check(
     pts.every((p) => p.every(Number.isFinite)),
-    "좌표가 누락된 DXF입니다.",
+    T(
+      "좌표가 빠진 선분이 있습니다.",
+      "Some lines have no coordinates.",
+      "座標のない線分があります。",
+    ),
   );
   const left = Math.min(...xs),
     top = Math.max(...ys);
@@ -182,7 +240,11 @@ export function build(raw) {
     nz = Math.floor((h - 0.8) / step) + 1;
   check(
     nx * nz <= 3600 && nx * nz * barriers.length <= 1600000,
-    "격자 간격을 늘리거나 벽 레이어를 줄이세요.",
+    T(
+      "계산할 지점이 너무 많습니다. 격자를 넓히거나 벽 레이어만 골라 주세요.",
+      "Too many points. Use a wider grid or only the wall layer.",
+      "計算する点が多すぎます。格子を広げるか、壁のレイヤーだけを選んでください。",
+    ),
   );
   const points = [],
     edges = [],
@@ -230,7 +292,11 @@ export function build(raw) {
   groups.sort((a, b) => b.length - a.length);
   check(
     groups[0]?.length >= 6,
-    "연결된 보행 지점이 부족합니다. 격자를 좁혀 보세요.",
+    T(
+      "이어지는 길이 거의 없습니다. 격자를 좁히거나 단위를 확인해 주세요.",
+      "Hardly any connected floor. Use a finer grid or check the unit.",
+      "つながった通路がほとんどありません。格子を細かくするか、単位を確認してください。",
+    ),
   );
   const nearest = (p, pool) =>
     pool.reduce((a, i) =>
@@ -242,12 +308,20 @@ export function build(raw) {
     goal = nearest(plan.goal || [w, 0], plan.goal ? all : pool);
   check(
     pool.includes(goal) && start !== goal && pool.length >= 6,
-    "출발점과 목적지가 같거나 연결되지 않았습니다.",
+    T(
+      "출발점과 목적지가 이어지지 않습니다.",
+      "Start and goal are not connected.",
+      "出発点と目的地がつながっていません。",
+    ),
   );
   check(
     (!plan.start || length(points[start], plan.start) <= step) &&
       (!plan.goal || length(points[goal], plan.goal) <= step),
-    "지정 지점 근처에 보행 격자가 없습니다.",
+    T(
+      "그 자리에는 설 수 없습니다. 벽에서 조금 떨어진 곳을 골라 주세요.",
+      "Nobody can stand there. Pick a place a little away from the wall.",
+      "そこには立てません。壁から少し離れた所を選んでください。",
+    ),
   );
   const dist = points.map(() => Infinity),
     next = [],
@@ -260,7 +334,14 @@ export function build(raw) {
         next[j] = i;
         queue.push(j);
       }
-  check(dist[start] <= 500, "최단 경로가 500칸을 넘습니다. 구역을 나누세요.");
+  check(
+    dist[start] <= 500,
+    T(
+      "길이 너무 깁니다. 도면을 구역으로 나누거나 격자를 넓혀 주세요.",
+      "The way is too long. Split the plan or use a wider grid.",
+      "経路が長すぎます。図面を区画に分けるか、格子を広げてください。",
+    ),
+  );
   // A remote board only guides a straight, unobstructed shortest-path approach.
   const coverage = points.map((p, i) => [i]);
   for (const i of pool) {
@@ -337,7 +418,9 @@ export function simulate(m, signs, seed = 1000, count = 100) {
     limit,
   };
 }
-export function arrange(m, budget) {
+/* Signs one by one where the most undecided visitors pass. Signs in `kept`
+   stay where they are and the rest are added around them. */
+export function arrange(m, budget, kept = []) {
   const { pool, goal, dist, start, edges, coverage } = m;
   const candidates = pool.filter((i) => i !== goal).sort((a, b) => a - b);
   const k = Math.min(budget, candidates.length);
@@ -345,9 +428,9 @@ export function arrange(m, budget) {
     { length: k },
     (_, i) => candidates[Math.floor(((i + 0.5) * candidates.length) / k)],
   );
-  const chosen = [],
-    covered = new Set();
-  let traffic = simulate(m, [], 0, 32).traffic;
+  const chosen = kept.slice(0, k),
+    covered = new Set(chosen.flatMap((i) => coverage[i]));
+  let traffic = simulate(m, chosen, 0, 32).traffic;
   while (chosen.length < k) {
     let best = -1,
       score = -1;

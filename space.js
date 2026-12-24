@@ -112,7 +112,7 @@ export function viewer(canvas) {
     if (!groups.has(material)) groups.set(material, []);
     groups.get(material).push(temp.matrix.clone());
   }
-  function build(m) {
+  function build(m, zone) {
     model = m;
     world.children.forEach((mesh) => mesh.dispose?.());
     world.clear();
@@ -162,11 +162,11 @@ export function viewer(canvas) {
         [0.09, 0.18, "#14232d"],
       ])
         box(x, y, z, d + 0.025, ht, d + 0.025, mat(col));
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; zone && i < 4; i++) {
         let t = (i * PI) / 2;
         const mesh = new T.Mesh(
           plane,
-          poster("zone", "B1", "#f2ffff", "#175868"),
+          poster("zone", zone, "#f2ffff", "#175868"),
         );
         mesh.scale.set(d * 0.94, d * 0.45, 1);
         mesh.rotation.y = t;
