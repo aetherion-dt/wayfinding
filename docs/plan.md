@@ -23,6 +23,7 @@ Routes, Plan check and Robots also open the JSON file that Floorplan Engine save
 - A door keeps its clear width, step, slope and whether it is closed. A step or a slope above 8% stops wheels. A missing width stays unknown.
 - Walls have no thickness in the file and are drawn 4 cm thick. Furniture blocks the way like a column.
 - The grid is 0.5 m (1 m above 6,000 m²). Its lines are laid through the doors and narrow passages; a door between two lines moves along its wall to the nearest one, and the page says how many moved and how far. Passages that no line fits are missed, never the other way round.
+- Distances are shorter than in Floorplan Engine for the same trip: there a way runs from the middle of a room to the middle of the other, here from edge to edge.
 - Robots keep 1 m between their middles, as on the 1 m grid.
 - A drawing with a fault is refused with the name of the room or the number of the door.
 
