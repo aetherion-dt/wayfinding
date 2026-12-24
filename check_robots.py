@@ -1,37 +1,8 @@
 """Robots page. The exported timetables are checked here without the planner."""
 
 import json
-from itertools import combinations
 
-from pages import OUTPUT, visit
-
-
-def apart(report):
-    """No shared point, no head-on step, one robot in the lift at a time."""
-    robots = [r["timetable"] for r in report["robots"] if r["possible"]]
-    for a, b in combinations(robots, 2):
-        for i, p in enumerate(a):
-            for j, q in enumerate(b):
-                stay = lambda v: v["leave"] if v["leave"] is not None else 1e9
-                if p["at"] == q["at"]:
-                    assert p["arrive"] >= stay(q) or q["arrive"] >= stay(p), (p, q)
-                if i + 1 < len(a) and j + 1 < len(b):
-                    c, d = a[i + 1], b[j + 1]
-                    if p["at"] == d["at"] and q["at"] == c["at"]:
-                        assert p["leave"] >= d["arrive"] or q["leave"] >= c["arrive"]
-    rides = sorted(
-        (p["leave"], c["arrive"])
-        for r in robots
-        for p, c in zip(r, r[1:])
-        if p["at"][2] != c["at"][2]
-    )
-    for (_, end), (start, _) in zip(rides, rides[1:]):
-        assert start >= end, "two robots in one lift"
-    for r in robots:
-        for p, c in zip(r, r[1:]):
-            far = abs(p["at"][0] - c["at"][0]) + abs(p["at"][1] - c["at"][1])
-            if p["at"][2] == c["at"][2]:
-                assert far <= 1.0001 and c["arrive"] - p["leave"] >= far - 1e-6
+from pages import OUTPUT, apart, visit
 
 
 with visit() as v:

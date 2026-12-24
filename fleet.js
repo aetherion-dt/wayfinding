@@ -10,7 +10,8 @@ export const timing = {
   load: 20,
   drop: 30,
   look: 5, // s at each patrol point
-  clean: 1, // s on each cleaned cell, so cleaning runs at half speed
+  clean: 1, // s for each metre cleaned, so cleaning runs at half speed
+  apart: 1, // m between the middles of two robots
 };
 const FOREVER = Infinity;
 
@@ -129,7 +130,24 @@ export function floorFor(g, profile) {
       });
     }),
   );
-  return { g, moves, rides, shafts, cars, tick, ticks };
+  // Cells a robot keeps free around its own: everything closer than `apart`
+  // on foot, so not the cells behind a wall. On a 1 m grid that is one cell.
+  const around = new Map();
+  const near = (i) => {
+    if (!around.has(i)) {
+      const cells = [i];
+      for (const n of cells)
+        for (const to of moves[n])
+          if (
+            !cells.includes(to) &&
+            length(g.nodes[to].p, g.nodes[i].p) < timing.apart - 1e-6
+          )
+            cells.push(to);
+      around.set(i, cells);
+    }
+    return around.get(i);
+  };
+  return { g, moves, rides, shafts, cars, tick, ticks, near };
 }
 
 // Ticks to a target from everywhere, with nobody else around.
@@ -287,15 +305,17 @@ export function meetings(floor, plans) {
   );
   const pair = (a, b, t, node, kind) =>
     found.push({ t, node, kind, robots: [a, b].sort((x, y) => x - y) });
-  for (const [node, stays] of cells) {
-    stays.sort((a, b) => a.in - b.in);
-    stays.forEach((a, i) => {
-      for (const b of stays.slice(i + 1)) {
-        if (b.in > a.out + 1) continue;
-        if (a.id !== b.id) pair(a.id, b.id, b.in, node, "floor");
-      }
-    });
-  }
+  // Each visit against those that were there or beside it before.
+  for (const [node, stays] of cells)
+    for (const b of stays)
+      for (const beside of floor.near(node))
+        for (const a of cells.get(beside) ?? [])
+          if (
+            a.id !== b.id &&
+            (a.in < b.in || (a.in === b.in && a.id < b.id)) &&
+            b.in <= a.out + 1
+          )
+            pair(a.id, b.id, b.in, node, "floor");
   const trips = plans.flatMap((plan, id) =>
     (plan?.rides ?? []).map((r) => ({ id, ...r, held: held(floor, r) })),
   );
@@ -338,7 +358,11 @@ function cause(floor, plans, id, visit, before) {
       const a = v.in - pause,
         b = v.out === FOREVER ? FOREVER : v.out - pause;
       for (const o of plans[other].visits)
-        if (o.node === v.node && o.in <= b + 1 && a <= o.out + 1)
+        if (
+          o.in <= b + 1 &&
+          a <= o.out + 1 &&
+          floor.near(v.node).includes(o.node)
+        )
           consider(a, other, "floor", v.node);
     }
     for (const r of plan.rides) {
@@ -359,8 +383,8 @@ function cause(floor, plans, id, visit, before) {
 export function schedule(floor, robots) {
   const taken = new Map(),
     lifts = floor.shafts.map(() => []);
-  const docks = robots.map((r) => r.dock);
-  const others = (id) => new Set(docks.filter((d, i) => i !== id));
+  const others = (id) =>
+    new Set(robots.flatMap((r, i) => (i === id ? [] : floor.near(r.dock))));
   const alone = [],
     plans = [];
   robots.forEach((robot, id) => {
@@ -372,10 +396,11 @@ export function schedule(floor, robots) {
     const plan = found && unfold(floor, robot, found);
     plans[id] = plan;
     if (!plan) return;
-    for (const v of plan.visits) {
-      if (!taken.has(v.node)) taken.set(v.node, []);
-      insert(taken.get(v.node), [v.in, v.out]);
-    }
+    for (const v of plan.visits)
+      for (const i of floor.near(v.node)) {
+        if (!taken.has(i)) taken.set(i, []);
+        insert(taken.get(i), [v.in, v.out]);
+      }
     for (const r of plan.rides) insert(lifts[r.shaft], held(floor, r));
   });
   const s = (t) => t * floor.tick;
@@ -511,9 +536,25 @@ export function sweep(floor, room, start) {
   return order;
 }
 
-// Parking places: cells of the dock room away from its doors, two apart.
-export function docks(floor, room, count) {
+/* Parking places: cells of the dock room away from its doors, two metres apart
+   if there is room. Everyone parked can still leave, and the point where work
+   in this room is done stays free. */
+export function docks(floor, room, count, keep) {
   const { g } = floor;
+  const leaves = (dock, all) => {
+    const shut = new Set(all.flatMap((d) => (d === dock ? [] : floor.near(d))));
+    if (shut.has(dock)) return false;
+    const seen = new Set([dock]);
+    for (const i of seen) {
+      if (roomAt(g, i) !== room) return true;
+      for (const n of [
+        ...floor.moves[i],
+        ...(floor.rides.get(i) ?? []).map((r) => r.to),
+      ])
+        if (!shut.has(n)) seen.add(n);
+    }
+    return false;
+  };
   const inside = g.nodes.flatMap((_, i) =>
     roomAt(g, i) === room && floor.moves[i].length ? [i] : [],
   );
@@ -530,11 +571,15 @@ export function docks(floor, room, count) {
       if (chosen.length === count) return chosen;
       if (
         !chosen.includes(i) &&
-        chosen.every((c) => length(g.nodes[c].p, g.nodes[i].p) >= gap - 1e-6)
+        chosen.every((c) => length(g.nodes[c].p, g.nodes[i].p) >= gap - 1e-6) &&
+        !(keep != null && floor.near(i).includes(keep)) &&
+        [...chosen, i].every((c, _, all) => leaves(c, all)) &&
+        (keep == null || leaves(keep, [...chosen, i]))
       )
         chosen.push(i);
     }
-  return chosen;
+  // Nobody can leave: park one robot, so that the page can name the door.
+  return chosen.length ? chosen : [order[0][1]];
 }
 
 /* jobs: { kind: "delivery", from, to } | { kind: "cleaning", room } |
@@ -547,7 +592,7 @@ export function dispatch(g, jobs, { home, width = 0.6, outage, closed } = {}) {
     const at = roomPoint(g, rooms.get(room), width);
     return at != null && floor.cars.has(at) ? null : at;
   };
-  const parking = docks(floor, home, jobs.length);
+  const parking = docks(floor, home, jobs.length, spot(home));
   const robots = jobs.map((job, id) => {
     const dock = parking[id];
     if (dock == null) return { ...job, id, problem: "dock" };
@@ -567,7 +612,7 @@ export function dispatch(g, jobs, { home, width = 0.6, outage, closed } = {}) {
           ? job.rooms.map((r) => stop(r, timing.look, "look"))
           : sweep(floor, job.room, dock).map((node) => ({
               node,
-              stay: timing.clean,
+              stay: timing.clean * g.step,
               label: "clean",
               room: job.room,
             }));

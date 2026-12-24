@@ -196,6 +196,7 @@ function smallFloor(w, h, walls) {
     cars: new Set(),
     tick: 1,
     ticks: Math.ceil,
+    near: (i) => [i],
   };
 }
 function bruteForce(floor, robot, plans, blocked) {
