@@ -173,6 +173,18 @@ if __name__ == "__main__":
     Path("output").mkdir(exist_ok=True)
     data = [solve(s, i) for i, s in enumerate(sites)]
     json.dump(data, open("output/results.json", "w"), separators=(",", ":"))
+    # The page walks every route again, so it needs the numbers but not the paths.
+    kept = "graph view pillars streams distance arrow layouts controls".split()
+    pages = [
+        dict(
+            {k: a[k] for k in kept},
+            rows=[{k: r[k] for k in ("miss", "wrong", "extra")} for r in a["rows"]],
+        )
+        for a in data
+    ]
+    Path(__file__).with_name("garages.json").write_text(
+        json.dumps(pages, separators=(",", ":")) + "\n"
+    )
     print(
         "Random control miss %",
         statistics.mean(c["miss"] for a in data[20:] for c in a["controls"]),

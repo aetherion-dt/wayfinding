@@ -1,5 +1,6 @@
-// Replay CPython's choice() stream, including rejected draws.
-function simulate(siteData, signs, rule) {
+// Replay CPython's choice() stream, including rejected draws, so that the page
+// and lab.py walk the same 100 visitors.
+export function simulate(siteData, signs, rule) {
   const { graph, streams, distance, arrow, view } = siteData;
   const runs = streams.map((stream, t) => {
     const seen = new Set(
