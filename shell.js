@@ -29,6 +29,15 @@ function paint() {
   themeListeners.forEach((fn) => fn());
 }
 
+/* On Back or reload browsers fill the fields with earlier values, and the wrong
+   ones where a script has added fields. The address says what was set. */
+for (const field of document.querySelectorAll("select, input"))
+  if (field.options) {
+    const usual = [...field.options].findIndex((o) => o.defaultSelected);
+    if (field.length) field.selectedIndex = Math.max(0, usual);
+  } else if (field.type === "checkbox") field.checked = field.defaultChecked;
+  else if (field.type !== "file") field.value = field.defaultValue;
+
 const mast = document.querySelector(".mast");
 const nav = document.createElement("nav"),
   brand = document.createElement("a"),
