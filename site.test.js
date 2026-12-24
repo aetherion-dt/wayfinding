@@ -44,7 +44,11 @@ test("pages and scripts ask only for shipped files, by relative address", () => 
 test("fixed text on every page comes in three languages", () => {
   for (const name of site.pages) {
     const code = text(name);
-    assert.match(code, /<title>[^<]+<\/title>/);
+    assert.match(
+      code,
+      /<title data-ko="[^"]+" data-ja="[^"]+">[^<]+<\/title>/,
+      `${name} needs its title in three languages`,
+    );
     assert.match(code, /name="description"/);
     assert.match(code, /<header class="mast"><\/header>/);
     assert.equal((code.match(/<h1/g) ?? []).length, 1, name);
