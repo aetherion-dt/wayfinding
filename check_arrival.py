@@ -169,6 +169,26 @@ with visit() as v:
     v.open("arrival.html", "#ifc")
     expect(loc("#source")).to_contain_text("예시 경로")
 
+with visit() as v:
+    v.open("arrival.html")
+    page, read, loc, export, tab = helpers(v)
+    # A reload keeps the settings and the way to receive visitors.
+    loc("#rate").press("End")
+    page.select_option("#distance", "160")
+    loc("#policies button").nth(2).click()
+    held = export()
+    tab("leaving")
+    page.select_option("#lanes", "2")
+    page.reload()
+    expect(loc("#tab-leaving")).to_have_attribute("aria-selected", "true")
+    assert page.input_value("#lanes") == "2"
+    tab("arriving")
+    again = export()
+    assert again["settings"] == held["settings"] and held["settings"]["rate"] == 12
+    assert again["departure"]["policy"] == held["models"][2]["id"]
+    page.click("#reset")
+    assert "?" not in page.url
+
 with visit(width=390, height=844, lang="ja", has_touch=True, is_mobile=True) as v:
     v.open("arrival.html")
     page, read, loc, export, tab = helpers(v)

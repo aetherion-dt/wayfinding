@@ -84,7 +84,16 @@ with visit() as v:
         page.click("#add")
     assert page.is_disabled("#add") and len(export()["robots"]) == 6
     apart(export())
+    # A reload keeps the jobs and the limits; the first example clears them.
+    page.check("#outage")
+    page.select_option("#width", "0.9")
+    page.select_option("#shut", "35")
+    held = export()
+    page.reload()
+    page.wait_for_selector("#jobs > li")
+    assert export() == held
     page.click("#reset")
+    assert "?" not in page.url
 
     # A file without enough rooms is said to be so, and the sample stays.
     v.open("index.html")

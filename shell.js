@@ -52,6 +52,16 @@ export function link(page) {
   const asked = new URLSearchParams(location.search).has("lang");
   return page + (asked ? "?lang=" + lang : "");
 }
+/* What a visitor changed goes into the address, so a reload, Back or a shared
+   link opens the same page again. Null takes a value out: it is the usual one,
+   or it belongs to a file somebody opened. */
+export function address(values) {
+  const url = new URL(location.href);
+  for (const [key, value] of Object.entries(values))
+    if (value == null) url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  if (url.href !== location.href) history.replaceState(null, "", url);
+}
 const links = pages.map(([page, ...names]) => {
   const a = document.createElement("a");
   const own = page.replace(".html", "");

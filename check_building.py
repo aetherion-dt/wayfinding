@@ -54,6 +54,19 @@ with visit() as v:
     assert floors.inner_text() == "2층"
     loc("#roomRows .line", has_text="301").click()
     assert floors.inner_text() == "전체"
+    # A reload keeps the width, the measured door and the lift.
+    page.select_option("#width", "1.2")
+    page.check("#outage")
+    held = read("#total")
+    page.reload()
+    expect(loc("#total")).to_have_text(held)
+    assert page.input_value("#width") == "1.2" and page.is_checked("#outage")
+    tab("doors")
+    page.select_option("#filter", "all")
+    expect(loc("[data-door='20']")).to_contain_text("0.95 m")
+    page.reload()
+    expect(loc("#tab-doors")).to_have_attribute("aria-selected", "true")
+    page.uncheck("#outage")
 
     # Two points on the file with stairs and lifts.
     page.select_option("#source", "levels")

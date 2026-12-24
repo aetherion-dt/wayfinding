@@ -4,7 +4,7 @@ import { dispatch, place, timing } from "./fleet.js";
 import { T, onLang } from "./lang.js";
 import { roomAt, roomPoint } from "./mobility.js";
 import { kept, openSample } from "./model-file.js";
-import { $, download, el, icon, onTheme } from "./shell.js";
+import { $, address, download, el, icon, onTheme } from "./shell.js";
 import { stage } from "./stage.js";
 import {
   barrierText,
@@ -85,7 +85,67 @@ function compute(keepTime) {
   time = Math.min(time, end);
   render();
 }
+/* Jobs, limits and closed doors go into the address by room number, but only
+   for the sample: rooms of a file someone opened stay out of it. */
+const letters = { d: "delivery", c: "cleaning", p: "patrol" };
+const number = (index) => roomOf(g, index).name;
+const written = (list) =>
+  list
+    .map(
+      (j) =>
+        j.kind[0] +
+        (j.kind === "delivery"
+          ? [j.from, j.to]
+          : j.kind === "cleaning"
+            ? [j.room]
+            : j.rooms
+        )
+          .map(number)
+          .join("-"),
+    )
+    .join("_");
+function read(text) {
+  const by = (n) => rooms().find((r) => r.name === n)?.index;
+  return text
+    .split("_")
+    .slice(0, MOST)
+    .map((part) => {
+      const kind = letters[part[0]],
+        stops = part.slice(1).split("-").map(by);
+      if (!kind || stops.includes(undefined)) return null;
+      if (kind === "cleaning") return { kind, room: stops[0] };
+      if (stops.length < 2) return null;
+      return kind === "delivery"
+        ? { kind, from: stops[0], to: stops[1] }
+        : { kind, rooms: stops };
+    })
+    .filter(Boolean);
+}
+function keep() {
+  const text = sample ? written(jobs) : "";
+  address({
+    jobs: sample && text !== written(first()) ? text : null,
+    width: sample && $("width").value !== "0.6" ? $("width").value : null,
+    lift: sample && $("outage").checked ? "off" : null,
+    closed: sample && closed.length ? closed.join("-") : null,
+    alone: sample && !together ? 1 : null,
+  });
+}
+function recall(asked) {
+  const list = read(asked.get("jobs") ?? "");
+  if (list.length) jobs = list;
+  const width = asked.get("width");
+  if ([...$("width").options].some((o) => o.value === width))
+    $("width").value = width;
+  $("outage").checked = asked.get("lift") === "off";
+  closed = (asked.get("closed") ?? "")
+    .split("-")
+    .map(Number)
+    .filter((n) => g.meta?.doors.some((d) => d.index === n && d.mapped));
+  together = !asked.has("alone");
+}
 function render() {
+  keep();
   compare();
   list();
   chart();
@@ -831,8 +891,13 @@ function first() {
   ];
 }
 async function start() {
+  const asked = new URLSearchParams(location.search),
+    shared = ["jobs", "width", "lift", "closed", "alone"].some((k) =>
+      asked.has(k),
+    );
   try {
-    const own = kept();
+    // Jobs in the address belong to the sample.
+    const own = shared ? null : kept();
     if (own) {
       g = network(own, 1);
       sample = false;
@@ -859,6 +924,7 @@ async function start() {
     ? rooms().find((r) => r.name === "113").index
     : rooms().find((r) => roomPoint(g, r, 0.6) != null).index;
   jobs = first();
+  if (shared) recall(asked);
   view.load(g);
   controls();
   compute();

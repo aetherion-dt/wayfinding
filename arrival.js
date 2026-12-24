@@ -4,7 +4,7 @@ import { T, num, onLang } from "./lang.js";
 import { readTrip, transferKey } from "./mobility.js";
 import { exitDefaults, exitStudy } from "./return-trip.js";
 import { section } from "./section.js";
-import { $, download, el, icon, link } from "./shell.js";
+import { $, address, download, el, icon, link } from "./shell.js";
 
 const ways = {
   desk: [
@@ -218,6 +218,7 @@ function render() {
     $("way").value = 2;
     $("cases").value = "";
     follow(slower.id);
+    keep();
   };
   legend($("legend"), [
     ["move", T("이동", "Moving", "移動")],
@@ -246,6 +247,7 @@ function choose(k) {
   )
     $("cases").value = "";
   render();
+  keep();
   go(time);
   $("policies").children[k].focus({ preventScroll: true });
 }
@@ -676,6 +678,7 @@ for (const key of Object.keys(exitDefaults))
     leaving();
     toPeak();
     line();
+    keep();
   };
 
 /* ---------- tabs, choices, export ---------- */
@@ -717,6 +720,7 @@ function show(next) {
   tab = next;
   tabs();
   resize();
+  keep();
 }
 function resize() {
   if (tab === "leaving") return line();
@@ -849,6 +853,7 @@ function options() {
           $("tripNote").hidden = true;
           options();
           reset();
+          keep();
         },
       }),
     );
@@ -859,6 +864,57 @@ function options() {
       "車いすは、図面点検で幅を選んだ経路だけで計算します。",
     );
   }
+}
+/* The settings go into the address. The trip of a plan and the totals of a
+   file stay out of it. */
+const settings = () => [
+  "rate",
+  "deadline",
+  "pace",
+  "access",
+  "units",
+  ...(trip ? [] : ["distance"]),
+  ...Object.keys(exitDefaults),
+];
+const usual = (key) =>
+  String(
+    {
+      ...defaults,
+      ...exitDefaults,
+      units: trip?.profile.width ? 2 : 1,
+      ...(trip?.profile.width ? { pace: 0.9 } : {}),
+    }[key],
+  );
+function keep() {
+  address({
+    ...Object.fromEntries(
+      settings().map((key) => [
+        key,
+        $(key).value === usual(key) ? null : $(key).value,
+      ]),
+    ),
+    ...(trip ? { distance: null } : {}),
+    way: policy ? models[policy].id : null,
+    tab: tab === "leaving" ? tab : null,
+  });
+}
+function recall(asked) {
+  for (const key of settings()) {
+    const value = asked.get(key),
+      input = $(key);
+    if (!value || input.disabled) continue;
+    if (
+      input.options
+        ? [...input.options].some((o) => o.value === value)
+        : Number.isFinite(+value)
+    )
+      input.value = value;
+  }
+  policy = Math.max(0, Object.keys(ways).indexOf(asked.get("way")));
+  $("way").value = policy;
+  recalc();
+  toPeak();
+  if (tab === "leaving") line();
 }
 function reset() {
   revision++;
@@ -885,12 +941,21 @@ $("way").onchange = () => {
   render();
   toPeak();
   line();
+  keep();
 };
-$("reset").onclick = reset;
-for (const id of ["rate", "pace", "deadline"])
+$("reset").onclick = () => {
+  reset();
+  keep();
+};
+for (const id of ["rate", "pace", "deadline"]) {
   $(id).oninput = () => recalc(true);
+  $(id).onchange = keep;
+}
 for (const id of ["distance", "access", "units"])
-  $(id).onchange = () => recalc(true);
+  $(id).onchange = () => {
+    recalc(true);
+    keep();
+  };
 $("save").onclick = () =>
   download("arrivals.json", {
     schema: "arrival/3",
@@ -908,11 +973,14 @@ if (location.hash === "#ifc") {
   } catch {}
   missing = !trip;
 }
-if (location.hash === "#exits") tab = "leaving";
+const asked = new URLSearchParams(location.search);
+if (location.hash === "#exits" || asked.get("tab") === "leaving")
+  tab = "leaving";
 cfg = { ...defaults };
 options();
 tabs();
 reset();
+recall(asked);
 let seen = 0;
 new ResizeObserver(([entry]) => {
   const width = Math.round(entry.contentRect.width);

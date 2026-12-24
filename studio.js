@@ -1,6 +1,6 @@
 import { arrange, build, dxf, dxfInfo, length, simulate } from "./geometry.js";
 import { T, num, onLang } from "./lang.js";
-import { $, download, el, icon, link, onTheme } from "./shell.js";
+import { $, address, download, el, icon, link, onTheme } from "./shell.js";
 
 const pi = Math.PI;
 const point = (i) => m.points[i];
@@ -31,6 +31,8 @@ const samples = {
 
 let m, // the plan as a grid of points to stand on
   layouts = {}, // sign positions of each way
+  placed = null, // the signs as I put them, before the slider adds or drops any
+  origin, // start and goal of the plan as it was opened
   results = {},
   curve = [], // visitors lost with 1, 2, 3 … signs at forks
   way = "forks",
@@ -46,6 +48,7 @@ let eye, // the 3D view
 let held = null, // sign, start or goal picked up
   drag = null,
   cursor = null, // point chosen with the keyboard
+  refused = "", // why the last sign, start or goal did not land
   project,
   screen;
 
@@ -62,7 +65,9 @@ function setPlan(raw, kept) {
   const next = build(raw);
   stop();
   m = next;
-  layouts = { mine: kept?.length ? kept : null };
+  layouts = {};
+  placed = kept?.length ? kept : null;
+  origin = { start: m.start, goal: m.goal };
   way = kept?.length ? "mine" : "forks";
   past = [];
   trial = 0;
@@ -85,7 +90,7 @@ function solveCount() {
     { base, chosen } = arrange(m, n);
   layouts.even = base;
   layouts.forks = chosen;
-  const mine = layouts.mine?.filter((i) => m.pool.includes(i) && i !== m.goal);
+  const mine = placed?.filter((i) => m.pool.includes(i) && i !== m.goal);
   // More signs join where they help most; fewer drop the ones added last.
   layouts.mine = mine?.length ? arrange(m, n, mine).chosen : null;
   if (!layouts[way]) way = "forks";
@@ -96,7 +101,7 @@ function solveCount() {
 }
 const snapshot = () => ({
   way,
-  mine: layouts.mine,
+  mine: placed,
   start: point(m.start),
   goal: point(m.goal),
   count: $("budget").value,
@@ -110,23 +115,62 @@ $("undo").onclick = () => {
   if (!last) return;
   stop();
   m = build({ ...m.plan, start: last.start, goal: last.goal });
-  layouts.mine = last.mine;
+  placed = last.mine;
   way = last.way;
   $("budget").value = last.count;
   notice();
   solve();
   home();
+  keep();
 };
+/* The address keeps a placement on a sample plan. A plan someone opened stays
+   out of it; the JSON file keeps that one. */
+function keep() {
+  const own = !samples[source.kind],
+    mine = !own && placed;
+  address({
+    signs:
+      own || $("budget").value === $("budget").defaultValue
+        ? null
+        : $("budget").value,
+    way: own || way === "forks" ? null : way,
+    mine: mine ? mine.join("-") : null,
+    start: own || m.start === origin.start ? null : m.start,
+    goal: own || m.goal === origin.goal ? null : m.goal,
+  });
+}
+function recall(asked) {
+  const ids = (key) =>
+    (asked.get(key) ?? "")
+      .split("-")
+      .filter((s) => /^\d+$/.test(s) && m.points[s])
+      .map(Number);
+  const [start = m.start] = ids("start"),
+    [goal = m.goal] = ids("goal");
+  try {
+    m = build({ ...m.plan, start: point(start), goal: point(goal) });
+  } catch {
+    // An address made for another plan: its start and goal do not connect.
+  }
+  const mine = [...new Set(ids("mine"))].filter((i) => m.pool.includes(i));
+  placed = mine.length ? mine.slice(0, 15) : null;
+  if (+asked.get("signs")) $("budget").value = asked.get("signs");
+  if (Object.hasOwn(names, asked.get("way") ?? "")) way = asked.get("way");
+  solve();
+  home();
+}
 $("budget").oninput = () => {
   const state = { ...snapshot(), count: signs().length };
   // One long drag of the slider is one step back.
   if (past.at(-1)?.slide !== true) remember({ ...state, slide: true });
   stop();
+  notice();
   solveCount();
   look();
 };
 $("budget").onchange = () => {
   if (past.length) past.at(-1).slide = false;
+  keep();
 };
 
 /* What a sign, the start or the goal does when it lands on a point. */
@@ -144,47 +188,51 @@ function move(kind, id) {
       if (id === (kind.anchor === "start" ? m.start : m.goal)) return;
       m = next;
     } catch (e) {
-      return notice(e.message);
+      refused = e.message;
+      return;
     }
     remember(state);
     notice();
     trial = 0;
     solve();
     home();
+    keep();
     return;
   }
   if (id === kind.sign) return;
-  if (id === m.goal)
-    return notice(
-      T(
-        "목적지에는 안내판이 이미 있습니다.",
-        "The goal already has its own sign.",
-        "目的地にはすでに表示があります。",
-      ),
-    );
-  if (!near)
-    return notice(
-      T(
-        "출발점에서 갈 수 없는 곳입니다.",
-        "Nobody can get there from the start.",
-        "出発点から行けない所です。",
-      ),
-    );
-  if (signs().includes(id))
-    return notice(
-      T(
-        "그 자리에는 안내판이 있습니다.",
-        "There is a sign already.",
-        "そこには案内板があります。",
-      ),
-    );
+  refused =
+    id === m.goal
+      ? T(
+          "목적지에는 안내판이 이미 있습니다.",
+          "The goal already has its own sign.",
+          "目的地にはすでに表示があります。",
+        )
+      : !near
+        ? T(
+            "출발점에서 갈 수 없는 곳입니다.",
+            "Nobody can get there from the start.",
+            "出発点から行けない所です。",
+          )
+        : signs().includes(id)
+          ? T(
+              "그 자리에는 안내판이 있습니다.",
+              "There is a sign already.",
+              "そこには案内板があります。",
+            )
+          : "";
+  if (refused) return;
   remember(state);
   notice();
-  layouts.mine = signs().map((i) => (i === kind.sign ? id : i));
+  // Signs of mine that a lower count hides stay for when it goes up again.
+  const hidden = way === "mine" ? placed.slice(signs().length) : [];
+  placed = signs()
+    .map((i) => (i === kind.sign ? id : i))
+    .concat(hidden.filter((i) => i !== id));
   way = "mine";
   stop();
   solveCount();
   look();
+  keep();
 }
 
 /* ---------- results ---------- */
@@ -228,8 +276,10 @@ function show() {
             way = key;
             held = null;
             stop();
+            notice();
             show();
             look();
+            keep();
             $("way-" + key).focus({ preventScroll: true });
           },
         },
@@ -315,6 +365,7 @@ function trips() {
 }
 function visit(i) {
   stop();
+  notice();
   trial = (i + 100) % 100;
   $("seek").value = 0;
   home();
@@ -535,17 +586,22 @@ const what = (kind) =>
       ? T("출발점", "the start", "出発点")
       : T("목적지", "the goal", "目的地");
 function help() {
-  $("hint").textContent = held
-    ? T(
-        `${what(held)}을 놓을 곳을 누르세요.`,
-        `Press the place for ${what(held)}.`,
-        `${what(held)}を置く所を押してください。`,
-      )
-    : T(
-        "안내판·출발·목적지를 끌어 옮기세요. 빈 곳을 누르면 거기 서 봅니다.",
-        "Drag a sign, the start or the goal. Press a free spot to stand there.",
-        "案内板・出発・目的地をドラッグして動かせます。空いた所を押すとそこに立ちます。",
-      );
+  // The line under the plan answers the last press, then turns into the hint.
+  $("hint").classList.toggle("bad-text", !!refused);
+  $("hint").textContent =
+    refused ||
+    (held
+      ? T(
+          `${what(held)}을 놓을 곳을 누르세요.`,
+          `Press the place for ${what(held)}.`,
+          `${what(held)}を置く所を押してください。`,
+        )
+      : T(
+          "안내판·출발·목적지를 끌어 옮기세요. 빈 곳을 누르면 거기 서 봅니다.",
+          "Drag a sign, the start or the goal. Press a free spot to stand there.",
+          "案内板・出発・目的地をドラッグして動かせます。空いた所を押すとそこに立ちます。",
+        ));
+  refused = "";
 }
 
 /* Pick up with a drag, or press once to take and once to put down. */
@@ -689,7 +745,7 @@ map.onkeydown = (e) => {
   } else return;
   e.preventDefault();
   e.stopPropagation();
-  look();
+  if (step || e.key === "Escape") look();
   if (step) {
     const [x, z] = point(cursor);
     $("hint").textContent = [
@@ -946,6 +1002,7 @@ $("plan").onchange = async () => {
   const url = new URL(link("studio.html"), location.href);
   if (source.kind !== "garage") url.searchParams.set("plan", source.kind);
   history.replaceState(null, "", url);
+  keep();
 };
 $("open").onclick = () => $("file").click();
 $("file").onchange = async () => {
@@ -964,6 +1021,7 @@ $("file").onchange = async () => {
     const text = await file.text();
     if (/\.dxf$/i.test(file.name)) useDxf(text, "own", file.name);
     else useJson(JSON.parse(text), file.name);
+    keep();
   } catch (e) {
     choices();
     notice(
@@ -1063,8 +1121,11 @@ try {
   );
 }
 try {
-  const asked = new URLSearchParams(location.search).get("plan");
-  await sample(samples[asked] ? asked : "garage");
+  const asked = new URLSearchParams(location.search),
+    plan = asked.get("plan");
+  await sample(samples[plan] ? plan : "garage");
+  if (["signs", "way", "mine", "start", "goal"].some((k) => asked.has(k)))
+    recall(asked);
   onLang(words);
   onTheme(draw);
   words();

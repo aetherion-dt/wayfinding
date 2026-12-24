@@ -13,7 +13,7 @@ import {
   transferKey,
 } from "./mobility.js";
 import { keep, kept, openIfc, openSample } from "./model-file.js";
-import { $, download, el, icon, link, refill } from "./shell.js";
+import { $, address, download, el, icon, link, refill } from "./shell.js";
 import { stage } from "./stage.js";
 import {
   barrierText,
@@ -117,9 +117,90 @@ function describe() {
   return $("total").textContent + " " + $("totalNote").textContent;
 }
 
+/* ---------- the address ---------- */
+const settings = [...choices, "grid", "policy"];
+const switches = [...flags, "outage", "staff"];
+const usual = (id) =>
+  id === "width"
+    ? String(samples[source]?.width)
+    : flags.includes(id)
+      ? !!samples[source]?.assume && id !== "restrictUnknown"
+      : switches.includes(id)
+        ? false
+        : ([...$(id).options].find((o) => o.defaultSelected) ?? $(id).options[0])
+            .value;
+const written = (edits) =>
+  Object.entries(edits)
+    .map(([index, value]) => index + "-" + value)
+    .join("_") || null;
+const read = (text, count) =>
+  (text ?? "")
+    .split("_")
+    .map((pair) => pair.split("-"))
+    .filter(([index, value]) => +index >= 1 && +index <= count && value);
+/* What was set and measured on a sample. A file someone opened stays out of the
+   address, and so do links between floors that were added by hand. */
+function share() {
+  const ends = [
+    ["a", first, start(0)],
+    ["b", last, start(1)],
+  ];
+  const values = {
+    from: begin === entrance() ? null : roomOf(g, begin).name,
+    ...Object.fromEntries(
+      settings.map((id) => [id, $(id).value === usual(id) ? null : $(id).value]),
+    ),
+    ...Object.fromEntries(
+      switches.map((id) => [
+        id,
+        $(id).checked === usual(id) ? null : +$(id).checked,
+      ]),
+    ),
+    doors: written(doorEdits),
+    rooms: written(spaceEdits),
+    ...Object.fromEntries(
+      ends.map(([key, node, own]) => [key, node === own ? null : node]),
+    ),
+  };
+  const mine = source !== "own",
+    changed = Object.values(values).some((v) => v != null);
+  if (!mine) for (const key in values) values[key] = null;
+  values.plan = mine && (changed || source !== "office") ? source : null;
+  values.tab = mine && tab !== (begin ? "rooms" : "points") ? tab : null;
+  address(values);
+}
+function recall(asked) {
+  for (const id of settings)
+    if ([...$(id).options].some((o) => o.value === asked.get(id)))
+      $(id).value = asked.get(id);
+  for (const id of switches)
+    if (asked.has(id)) $(id).checked = asked.get(id) === "1";
+  if (+$("grid").value !== g.step) reset(parts, source);
+  for (const [index, value] of read(asked.get("doors"), portals().length))
+    if (+value > 0 && +value <= 20) doorEdits[index] = +value;
+  for (const [index, value] of read(asked.get("rooms"), g.meta.spaces.length))
+    if (value === "true" || value === "false")
+      spaceEdits[index] = value === "true";
+  const from = spaces().find(
+    (r) => r.name === asked.get("from") && roomPoint(g, r) != null,
+  );
+  if (from) begin = from.index;
+  const node = (key, own) =>
+    /^\d+$/.test(asked.get(key)) && g.nodes[asked.get(key)]
+      ? +asked.get(key)
+      : own;
+  first = node("a", first);
+  last = node("b", last);
+  if (Object.hasOwn(tabs, asked.get("tab") ?? "")) tab = asked.get("tab");
+  controls();
+  showTab(tab);
+  update();
+}
+
 /* ---------- everything that depends on the conditions ---------- */
 function update() {
   pause();
+  share();
   const p = rules();
   if (begin) rows = survey(g, { room: begin }, "all", p);
   result = accessibleRoute(g, first, last, $("policy").value, p);
@@ -1150,6 +1231,7 @@ function showTab(name, keepChoice) {
   doorPanel();
   pointPanel();
   scene(true);
+  share();
 }
 function complain(text) {
   $("message").hidden = !text;
@@ -1350,6 +1432,9 @@ onLang(() => {
   controls();
   showTab(tab, true);
 });
-const asked = new URLSearchParams(location.search).get("plan");
-if (Object.hasOwn(samples, asked ?? "")) load(asked);
-else load(kept() ? "own" : "office");
+const asked = new URLSearchParams(location.search),
+  plan = asked.get("plan");
+if (Object.hasOwn(samples, plan ?? "")) {
+  await load(plan);
+  if (g) recall(asked);
+} else load(kept() ? "own" : "office");

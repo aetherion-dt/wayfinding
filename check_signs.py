@@ -86,15 +86,32 @@ with visit() as v:
     page.click("#undo")
     page.click("#undo")
     assert plan.signs() == mine and read("#count") == "6"
-    page.click("#undo")
+    # Down and up again brings my signs back, not automatic ones.
+    loc("#budget").focus()
+    for key in ["ArrowLeft"] * 4 + ["ArrowRight"] * 4:
+        page.keyboard.press(key)
+    assert plan.signs() == mine
+    # So does a reload, and Back from the next page.
+    page.reload()
+    expect(loc("#way-mine")).to_have_attribute("aria-pressed", "true")
+    assert plan.signs() == mine
+    page.click("a[data-page='grid.html']")
+    page.wait_for_selector("#ways button")
+    page.go_back()
+    expect(loc("#way-mine")).to_have_attribute("aria-pressed", "true")
+    assert plan.signs() == mine
+    page.goto(v.url + "studio.html")
+    expect(loc("#way-forks")).to_contain_text("86%")
 
     # Start and goal move too, and a place behind a wall is refused.
     plan.drag((31, 3), (29, 13))
     assert plan.saved()["goal"] == [29, 13]
+    top = loc("#map").bounding_box()["y"]
     plan.drag((29, 13), (3, 3))
-    assert page.is_visible("#notice") and plan.saved()["goal"] == [29, 13]
+    assert "이어지지 않" in read("#hint") and plan.saved()["goal"] == [29, 13]
+    assert loc("#map").bounding_box()["y"] == top, "a refusal moves the plan"
     page.click("#undo")
-    assert plan.saved()["goal"] == [31, 3] and not page.is_visible("#notice")
+    assert plan.saved()["goal"] == [31, 3] and "끌어 옮기세요" in read("#hint")
 
     # Somebody who never arrives, then somebody who does.
     page.click("#lost")
