@@ -22,6 +22,7 @@ import {
   icon,
   link,
   refill,
+  reveal,
   whereKept,
 } from "./shell.js";
 import { stage } from "./stage.js";
@@ -1459,4 +1460,5 @@ const asked = new URLSearchParams(location.search),
 if (Object.hasOwn(samples, plan ?? "")) {
   await load(plan);
   if (g) recall(asked);
-} else load(kept() ? "own" : "office");
+} else await load(kept() ? "own" : "office");
+reveal();

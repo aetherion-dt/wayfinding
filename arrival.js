@@ -4,7 +4,7 @@ import { T, num, onLang } from "./lang.js";
 import { readTrip, transferKey } from "./mobility.js";
 import { exitDefaults, exitStudy } from "./return-trip.js";
 import { section } from "./section.js";
-import { $, address, download, el, icon, link } from "./shell.js";
+import { $, address, download, el, icon, link, reveal } from "./shell.js";
 
 const ways = {
   desk: [
@@ -993,3 +993,4 @@ onLang(() => {
   render();
   resize();
 });
+reveal();

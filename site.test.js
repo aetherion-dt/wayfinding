@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { openSample } from "./model-file.js";
 
 const site = JSON.parse(readFileSync("site.json")),
   shipped = new Set([
@@ -73,6 +74,16 @@ test("the build holds the listed files and the licences, nothing else", () => {
   ])
     assert(notices.includes(words), words);
 });
+test("a sample that does not arrive is reported in words", async (t) => {
+  for (const reply of [
+    () => Promise.reject(new TypeError("Failed to fetch")),
+    async () => ({ ok: false }),
+  ]) {
+    t.mock.method(globalThis, "fetch", reply);
+    await assert.rejects(openSample(), /did not load/);
+  }
+});
+
 test("links and pictures in the documents lead somewhere", () => {
   const docs = ["README.md", ...readdirSync("docs").map((f) => "docs/" + f)];
   for (const name of docs.filter((f) => f.endsWith(".md")))

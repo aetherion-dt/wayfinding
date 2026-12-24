@@ -4,7 +4,7 @@ import { directions } from "./directions.js";
 import { T, onLang } from "./lang.js";
 import { doorIssue, explain, roomPoint } from "./mobility.js";
 import { keep, kept, openFile, openSample } from "./model-file.js";
-import { $, el, icon, whereKept } from "./shell.js";
+import { $, el, icon, reveal, whereKept } from "./shell.js";
 import { stage } from "./stage.js";
 import {
   barrierText,
@@ -652,4 +652,4 @@ onLang(() => {
   update();
   if (at >= 0) go(at);
 });
-open(null, true);
+open(null, true).finally(reveal);

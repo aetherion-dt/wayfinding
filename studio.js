@@ -8,6 +8,7 @@ import {
   icon,
   link,
   onTheme,
+  reveal,
   whereKept,
 } from "./shell.js";
 
@@ -1162,3 +1163,4 @@ try {
   );
   console.error(e);
 }
+reveal();

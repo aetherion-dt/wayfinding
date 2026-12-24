@@ -1,5 +1,5 @@
 import { T, num, onLang } from "./lang.js";
-import { $, download, el, icon } from "./shell.js";
+import { $, download, el, icon, reveal } from "./shell.js";
 import { simulate } from "./simulate.js";
 
 const START = 24,
@@ -699,3 +699,4 @@ try {
   );
   console.error(e);
 }
+reveal();

@@ -4,7 +4,16 @@ import { dispatch, place, timing } from "./fleet.js";
 import { T, onLang } from "./lang.js";
 import { roomAt, roomPoint } from "./mobility.js";
 import { kept, openSample } from "./model-file.js";
-import { $, address, download, el, icon, onTheme, whereKept } from "./shell.js";
+import {
+  $,
+  address,
+  download,
+  el,
+  icon,
+  onTheme,
+  reveal,
+  whereKept,
+} from "./shell.js";
 import { stage } from "./stage.js";
 import {
   barrierText,
@@ -951,4 +960,4 @@ onLang(() => {
   render();
 });
 onTheme(() => g && plan && render());
-start();
+start().finally(reveal);

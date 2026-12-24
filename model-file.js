@@ -65,8 +65,8 @@ export function kept() {
 
 const beside = (name) => new URL(name, import.meta.url).href;
 export async function openSample() {
-  const reply = await fetch(beside("./office.json"));
-  if (!reply.ok)
+  const reply = await fetch(beside("./office.json")).catch(() => null);
+  if (!reply?.ok)
     throw Error(
       T(
         "예시 건물을 불러오지 못했습니다. 새로고침해 주세요.",

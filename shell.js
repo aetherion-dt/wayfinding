@@ -149,7 +149,9 @@ addEventListener("storage", (e) => {
 });
 paint();
 words();
-root.classList.add("ready");
+// The title can show now. Each page calls reveal() when the rest works.
+root.classList.add("titled");
+export const reveal = () => root.classList.add("ready");
 
 // Small DOM helpers shared by the pages.
 export const $ = (id) => document.getElementById(id);

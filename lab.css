@@ -52,15 +52,23 @@
 html {
   background: var(--bg);
 }
-/* Wait for language and theme, but never longer than a second. Opacity is not
-   inherited, so nothing inside stays hidden afterwards. */
-html:not(.ready) body {
+/* The title shows as soon as language and theme are known, the rest in one
+   piece when it works, so nothing moves under a finger. If something never
+   arrives, the title shows after a second and the rest after 15. Opacity is
+   not inherited, so nothing inside stays hidden afterwards. */
+html:not(.titled, .ready) body {
   opacity: 0;
   animation: reveal 0s 1s forwards;
+}
+html:not(.ready) main > :not(h1, .lead) {
+  opacity: 0;
+  pointer-events: none;
+  animation: reveal 0s 15s forwards;
 }
 @keyframes reveal {
   to {
     opacity: 1;
+    pointer-events: auto;
   }
 }
 body {
