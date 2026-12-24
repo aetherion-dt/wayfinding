@@ -1,355 +1,766 @@
+import { doorValue, roomValue } from "./attributes.js";
+import { network } from "./building-core.js";
+import { T, onLang } from "./lang.js";
 import {
   accessibleRoute,
   defaultDesk,
+  explain,
   itinerary,
+  repairs,
+  roomPoint,
+  survey,
   transferKey,
 } from "./mobility.js";
-import * as T from "./three.module.min.js";
-import { network } from "./building-core.js";
-import { openIfc } from "./model-file.js";
-import { length } from "./geometry.js";
-const $ = (id) => document.getElementById(id),
-  map = $("plan"),
-  stack = $("stack");
+import { keep, kept, openIfc, openSample } from "./model-file.js";
+import { $, download, el, icon, link } from "./shell.js";
+import { stage } from "./stage.js";
+import {
+  barrierText,
+  doorOf,
+  doorPlace,
+  doorTitle,
+  floorName,
+  metres,
+  noWay,
+  roomName,
+  roomOf,
+  roomTitle,
+} from "./wording.js";
+
+const samples = {
+  office: {
+    name: () =>
+      T(
+        "예시: 3층 사무실",
+        "Sample: three-floor office",
+        "サンプル：3階建てオフィス",
+      ),
+    read: openSample,
+    width: 0.9,
+  },
+  levels: {
+    name: () =>
+      T(
+        "예시: 계단과 승강기",
+        "Sample: stairs and lifts",
+        "サンプル：階段とエレベーター",
+      ),
+    read: () => openIfc("./example.ifc"),
+    width: 0,
+  },
+  doors: {
+    name: () =>
+      T(
+        "예시: 문 폭 기록 3종",
+        "Sample: three door records",
+        "サンプル：扉幅の記録3種",
+      ),
+    read: () => openIfc("./doors.ifc"),
+    width: 0.9,
+    assume: true,
+  },
+};
+const tabs = {
+  rooms: () => T("방", "Rooms", "部屋"),
+  doors: () => T("문", "Doors", "扉"),
+  points: () => T("두 지점", "Two points", "2地点"),
+};
+const flags = ["useOverall", "fillMissing", "restrictUnknown"];
+const choices = ["width", "door", "sill", "slope", "turn"];
+
 let g,
   parts,
+  source = "office",
+  tab = "rooms",
+  doorEdits = {},
+  spaceEdits = {},
+  // rooms and doors
+  begin, // room index the survey starts from
+  rows = [],
+  chosen = null, // { room } or { door } opened in a list
+  found, // explain() for the chosen room
+  // two points
   first,
   last,
   result,
-  tool = "start",
-  pending = null,
+  joining = null,
   progress = 0,
-  frame,
-  drag,
-  unproject,
-  source;
-let yaw = 0.57,
-  expanded = false,
+  running = null,
   loading = false;
-const level = () => $("floor").selectedIndex;
-const levelName = (f) => "L" + String(f + 1).padStart(2, "0");
-const kind = (k) => (k === "lift" ? "EV" : "ST");
-const message = (text) => ($("message").textContent = text);
-const basename = (i) => levelName(g.nodes[i].f);
-const coord = (i) => {
-  const [x, z] = g.nodes[i].p;
-  return [+(x - g.x0).toFixed(3), +(z - g.z0).toFixed(3)];
-};
-const scene = new T.Scene(),
-  cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3000);
-const renderer = new T.WebGLRenderer({
-  canvas: stack,
-  antialias: true,
-  alpha: true,
-});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-scene.add(new T.HemisphereLight(0xffffff, 0x8ca1ae, 1.9));
-const sun = new T.DirectionalLight(0xffffff, 2.1);
-sun.position.set(4, 12, 6);
-scene.add(sun);
-const world = new T.Group();
-scene.add(world);
-const ball = new T.SphereGeometry(1, 22, 12),
-  tube = new T.CylinderGeometry(1, 1, 1, 10);
-const mats = new Map();
-function material(color, flat = false) {
-  const k = color + ":" + flat;
-  if (!mats.has(k))
-    mats.set(
-      k,
-      flat
-        ? new T.MeshBasicMaterial({ color })
-        : new T.MeshLambertMaterial({ color, side: T.DoubleSide }),
-    );
-  return mats.get(k);
-}
-let gap, scale, marker;
-function xyz(i) {
-  const {
-    p: [x, z],
-    f,
-  } = g.nodes[i];
-  return new T.Vector3(
-    x - g.x0 - g.w / 2,
-    gap * f + 0.52 * scale,
-    z - g.z0 - g.h / 2,
-  );
-}
-function dot(i, color, r) {
-  const mesh = new T.Mesh(ball, material(color, true));
-  mesh.position.copy(xyz(i));
-  mesh.scale.setScalar(r * scale);
-  world.add(mesh);
-  return mesh;
-}
-function line(a, b, color, r) {
-  const diff = b.clone().sub(a);
-  const mesh = new T.Mesh(tube, material(color, true));
-  mesh.scale.set(r * scale, diff.length(), r * scale);
-  mesh.position.copy(a).lerp(b, 0.5);
-  if (Math.abs(diff.y) > 0.01) {
-    const key = "overlay" + color;
-    if (!mats.has(key))
-      mats.set(
-        key,
-        new T.MeshBasicMaterial({
-          color,
-          depthTest: false,
-          depthWrite: false,
-          transparent: true,
-          opacity: 0.82,
-        }),
-      );
-    mesh.material = mats.get(key);
-    mesh.renderOrder = 5;
-  }
-  mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), diff.normalize());
-  world.add(mesh);
-}
-function rebuild() {
-  world.children.forEach((o) => {
-    if (o.geometry !== ball && o.geometry !== tube) o.geometry.dispose();
-  });
-  world.clear();
-  scale = Math.max(g.w, g.h) / 30;
-  gap = scale * (expanded ? 17 : 11.7);
-  const batches = new Map();
-  function triangle(color, a, b, c) {
-    if (!batches.has(color)) batches.set(color, []);
-    batches.get(color).push(...a, ...b, ...c);
-  }
-  g.levels.forEach((floor, f) => {
-    const v = ([x, z], dy = 0) => [
-      x - g.x0 - g.w / 2,
-      f * gap + dy * scale,
-      z - g.z0 - g.h / 2,
-    ];
-    for (const t of floor.top)
-      triangle(
-        f === level() ? 0xc0e1df : 0x90acb9,
-        ...t.map(([x, , z]) => v([x, z])),
-      );
-    for (const [a, b] of floor.walls) {
-      const col = f === level() ? 0x4c8995 : 0x486577;
-      triangle(col, v(a), v(b), v(a, 1.05));
-      triangle(col, v(b), v(b, 1.05), v(a, 1.05));
-      triangle(0xeafaf8, v(a, 1.05), v(b, 1.05), v(a, 1.15));
-      triangle(0xeafaf8, v(b, 1.05), v(b, 1.15), v(a, 1.15));
-    }
-  });
-  for (const [color, positions] of batches) {
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-    geo.computeVertexNormals();
-    world.add(new T.Mesh(geo, material(color)));
-  }
-  for (const { a, b, kind } of g.links) {
-    const color = kind === "stairs" ? 0xffb55c : 0x87b9ff;
-    line(xyz(a), xyz(b), color, 0.085);
-    dot(a, color, 0.31);
-    dot(b, color, 0.31);
-  }
-  if (result) {
-    for (const e of result.steps) {
-      const c = e.kind === "walk" ? 0x00725e : 0x04efbb;
-      line(xyz(e.from), xyz(e.to), c, 0.185);
-    }
-    for (const s of result.signs) dot(s.node, 0x00ce9b, 0.3);
-  }
-  dot(first, 0x1b56dd, 0.47);
-  dot(last, 0xf57449, 0.5);
-  marker = dot(first, 0xffca46, 0.42);
-  draw3();
-}
-function draw3() {
-  const w = stack.clientWidth,
-    h = stack.clientHeight;
-  if (!w || !h) return;
-  renderer.setSize(w, h, false);
-  const mid = (gap * (g.levels.length - 1)) / 2;
-  const pitch = g.levels.length > 1 ? 0.44 : 0.85;
-  const width = Math.abs(Math.cos(yaw)) * g.w + Math.abs(Math.sin(yaw)) * g.h;
-  const depth = Math.abs(Math.sin(yaw)) * g.w + Math.abs(Math.cos(yaw)) * g.h;
-  const half =
-    Math.max(
-      ((width + 2 * scale) * h) / w,
-      (mid * 2 + 2 * scale) * Math.cos(pitch) + depth * Math.sin(pitch),
-    ) * 0.55;
-  Object.assign(cam, {
-    left: (-half * w) / h,
-    right: (half * w) / h,
-    top: half,
-    bottom: -half,
-  });
-  cam.position.set(
-    Math.sin(yaw) * Math.cos(pitch) * 1200,
-    mid + Math.sin(pitch) * 1200,
-    Math.cos(yaw) * Math.cos(pitch) * 1200,
-  );
-  cam.lookAt(0, mid, 0);
-  cam.updateProjectionMatrix();
-  cam.updateMatrixWorld();
-  marker.visible = !!result;
-  if (result) {
-    const [a, b, t] = cursor();
-    marker.position.copy(xyz(a)).lerp(xyz(b), t);
-  }
-  const labels = $("levelLabels");
-  if (labels.childElementCount !== g.levels.length)
-    labels.replaceChildren(
-      ...g.levels.map((_, i) => {
-        const e = document.createElement("span");
-        e.textContent = levelName(i);
-        return e;
-      }),
-    );
-  g.levels.forEach((_, i) => {
-    const p = new T.Vector3(0, i * gap, 0).project(cam);
-    const e = labels.children[i];
-    e.style.top = ((1 - p.y) * h) / 2 - 11 + "px";
-    e.className = i === level() ? "mint" : "";
-  });
-  renderer.render(scene, cam);
-}
-function cursor() {
-  const path = result.path,
-    v = progress * (path.length - 1),
-    i = Math.floor(v);
-  return [path[i], path[i + 1] ?? path[i], v - i];
-}
-function drawMap() {
-  const f = level(),
-    floor = g.levels[f],
-    w = map.clientWidth,
-    h = map.clientHeight,
-    dpr = Math.min(devicePixelRatio, 2);
-  const k = Math.min((w - 32) / g.w, (h - 36) / g.h),
-    dx = (w - g.w * k) / 2 - g.x0 * k,
-    dz = (h - g.h * k) / 2 - g.z0 * k;
-  unproject = (x, y) => [(x - dx) / k, (y - dz) / k];
-  const c = map.getContext("2d");
-  map.width = w * dpr;
-  map.height = h * dpr;
-  c.scale(dpr, dpr);
-  const screen = ([x, z]) => [x * k + dx, z * k + dz];
-  function path(points, col, weight) {
-    c.beginPath();
-    points.forEach((p, i) =>
-      i ? c.lineTo(...screen(p)) : c.moveTo(...screen(p)),
-    );
-    if (weight) {
-      c.lineWidth = weight;
-      c.strokeStyle = col;
-      c.stroke();
-    } else {
-      c.fillStyle = col;
-      c.fill();
-    }
-  }
-  function mark(p, color, label, r) {
-    const [x, y] = screen(p);
-    c.beginPath();
-    c.arc(x, y, r, 0, 2 * Math.PI);
-    c.fillStyle = color;
-    c.fill();
-    c.lineWidth = 1.5;
-    c.strokeStyle = "white";
-    c.stroke();
-    c.fillStyle = "white";
-    c.font = "bold 11px sans-serif";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(label, x, y + 0.5);
-  }
-  for (const t of floor.top)
-    path(
-      t.map(([x, , z]) => [x, z]),
-      "white",
-    );
-  c.fillStyle = "#d3dee0";
-  for (const i of floor.nodes) {
-    const [x, y] = screen(g.nodes[i].p);
-    c.fillRect(x - 1, y - 1, 2, 2);
-  }
-  for (const wall of floor.walls) path(wall, "#253e4c", 2.7);
-  if (result) {
-    for (const e of result.steps)
-      if (e.kind === "walk" && g.nodes[e.from].f === f)
-        path([g.nodes[e.from].p, g.nodes[e.to].p], "#00a783", 5);
-    for (const s of result.signs)
-      if (g.nodes[s.node].f === f && s.arrow.length === 1)
-        mark(g.nodes[s.node].p, "#007762", s.arrow, 9);
-  }
-  for (const l of g.links)
-    for (const i of [l.a, l.b])
-      if (g.nodes[i].f === f)
-        mark(
-          g.nodes[i].p,
-          l.kind === "lift" ? "#3669b3" : "#af6014",
-          kind(l.kind),
-          13,
-        );
-  const used = new Set(result?.steps.flatMap((e) => e.doors ?? []));
-  for (const d of g.meta?.doors ?? [])
-    if (d.f === f && d.mapped)
-      mark(
-        d.center,
-        used.has(d.index) ? "#007762" : "#87521e",
-        "D" + d.index,
-        12,
-      );
-  for (const [i, col, label] of [
-    [first, "#2153be", "S"],
-    [last, "#e35a28", "E"],
-  ])
-    if (g.nodes[i].f === f) mark(g.nodes[i].p, col, label, 12);
-  if (result && progress > 0 && progress < 1) {
-    const [a, b, t] = cursor();
-    if (g.nodes[a].f === f)
-      mark(
-        g.nodes[a].p.map((n, i) => n + (g.nodes[b].p[i] - n) * t),
-        "#ed9d14",
-        "",
-        6,
-      );
-  }
-}
-function pause() {
-  cancelAnimationFrame(frame);
-  frame = null;
-  $("play").textContent = "▶ 경로 재생";
-}
-import { renderAttributes } from "./attribute-panel.js";
-let doorEdits = {},
-  spaceEdits = {};
-const flags = ["useOverall", "fillMissing", "restrictUnknown"];
-for (const key of flags) $(key).onchange = () => update();
-function profile() {
+
+const view = stage($("stage"), { onPick: pick, describe });
+const spaces = () => (g.meta?.spaces ?? []).filter((r) => r.f != null);
+const portals = () => g.meta?.doors ?? [];
+const number = (n, digits = 2) => +n.toFixed(digits);
+
+function rules() {
   return {
     doorEdits,
     spaceEdits,
-    doorCount: g.meta?.doors.length ?? 0,
+    doorCount: portals().length,
     ...Object.fromEntries(flags.map((key) => [key, $(key).checked])),
-    width: +$("width").value,
-    door: +$("door").value,
-    sill: +$("sill").value,
-    turn: +$("turn").value,
-    slope: +$("slope").value,
+    ...Object.fromEntries(choices.map((key) => [key, +$(key).value])),
     outage: $("outage").checked,
+    staff: $("staff").checked,
   };
 }
+
+function describe() {
+  if (!g) return "";
+  if (tab === "points" && result)
+    return (
+      T("두 지점 경로 ", "Route between two points, ", "2地点の経路 ") +
+      metres(result.walk)
+    );
+  return $("total").textContent + " " + $("totalNote").textContent;
+}
+
+/* ---------- everything that depends on the conditions ---------- */
+function update() {
+  pause();
+  const p = rules();
+  if (begin) rows = survey(g, { room: begin }, "all", p);
+  result = accessibleRoute(g, first, last, $("policy").value, p);
+  roomPanel();
+  doorPanel();
+  pointPanel();
+  scene();
+}
+
+/* ---------- rooms ---------- */
+const stateOf = (row) =>
+  row.walk != null
+    ? "open"
+    : row.barriers.some((b) => b.type === "room")
+      ? "staff"
+      : "shut";
+function roomPanel() {
+  const p = rules();
+  $("rooms").querySelector(".field").hidden = !begin;
+  if (!begin) {
+    $("total").textContent = T(
+      "이름 있는 공간이 없습니다",
+      "No named rooms",
+      "名前のある部屋がありません",
+    );
+    $("totalNote").textContent = T(
+      "이 파일에는 공간(IfcSpace)이 없습니다. ‘두 지점’에서 도면을 눌러 경로를 확인하세요.",
+      "This file has no spaces (IfcSpace). Use Two points and tap the plan to check a route.",
+      "このファイルには空間（IfcSpace）がありません。「2地点」で図面を押して経路を確認してください。",
+    );
+    $("repairs").replaceChildren();
+    $("roomRows").replaceChildren();
+    $("csv").disabled = true;
+    return;
+  }
+  $("csv").disabled = false;
+  const counted = rows.filter(
+    (r) => stateOf(r) !== "staff" && r.room !== begin,
+  );
+  const open = counted.filter((r) => r.walk != null).length;
+  const staff = rows.filter((r) => stateOf(r) === "staff").length;
+  $("total").textContent = T(
+    `${counted.length}곳 중 ${open}곳에 갈 수 있음`,
+    `${open} of ${counted.length} rooms reachable`,
+    `${counted.length}か所中 ${open}か所へ行ける`,
+  );
+  $("total").classList.toggle("bad-text", open < counted.length);
+  $("totalNote").textContent = staff
+    ? T(
+        `직원 구역 ${staff}곳은 빼고 셌습니다.`,
+        `${staff} staff-only rooms are not counted.`,
+        `職員用の${staff}か所は数えていません。`,
+      )
+    : "";
+  const list = repairs(rows);
+  $("repairs").replaceChildren(
+    ...(list.length
+      ? [
+          el("h2", {
+            textContent: T(
+              "먼저 확인할 곳",
+              "What to look at first",
+              "先に確認する所",
+            ),
+          }),
+          el(
+            "ol",
+            { className: "rows" },
+            ...list.map(({ issue, closes, lengthens, metres: extra }) =>
+              el(
+                "li",
+                {},
+                el(
+                  "button",
+                  {
+                    type: "button",
+                    className: "line",
+                    onclick: () => issue.door && openDoor(issue.door),
+                    disabled: !issue.door,
+                    style: "opacity: 1",
+                  },
+                  el(
+                    "span",
+                    {},
+                    issue.door
+                      ? doorTitle(g, doorOf(g, issue.door))
+                      : issue.type === "lift"
+                        ? T("승강기", "The lift", "エレベーター")
+                        : T(
+                            "입력한 가정값",
+                            "The values you assumed",
+                            "入力した仮定値",
+                          ),
+                    el("small", {
+                      textContent: advice(issue, p.width),
+                    }),
+                  ),
+                  el("span", {
+                    className: closes.length ? "bad-text" : "warm-text",
+                    textContent: closes.length
+                      ? T(
+                          `${closes.length}곳 막힘`,
+                          `${closes.length} closed off`,
+                          `${closes.length}か所に影響`,
+                        )
+                      : T(
+                          `${lengthens.length}곳 +${metres(extra)}`,
+                          `${lengthens.length === 1 ? "1 room" : lengthens.length + " rooms"} +${metres(extra)}`,
+                          `${lengthens.length}か所 +${metres(extra)}`,
+                        ),
+                  }),
+                ),
+              ),
+            ),
+          ),
+        ]
+      : []),
+  );
+  const held = chosen?.room;
+  $("roomRows").replaceChildren(
+    ...g.levels.flatMap((_, f) => {
+      const own = rows.filter((r) => roomOf(g, r.room).f === f);
+      return own.length
+        ? [
+            el("li", {}, el("h3", { textContent: floorName(f) })),
+            ...own.map((row) => roomRow(row, held === row.room, p)),
+          ]
+        : [];
+    }),
+  );
+}
+function advice(issue, width) {
+  const need = metres(width, 2);
+  return (
+    {
+      narrow: () =>
+        T(
+          `유효 폭 ${metres(issue.value, 2)} → ${need} 필요`,
+          `${metres(issue.value, 2)} clear, ${need} needed`,
+          `有効幅 ${metres(issue.value, 2)} → ${need} 必要`,
+        ),
+      unknown: () =>
+        T(
+          `폭 기록 없음 → ${need} 이상인지 재어 보세요`,
+          `width not recorded, measure for ${need}`,
+          `幅の記録なし → ${need} 以上か測ってください`,
+        ),
+      lift: () =>
+        T("다시 움직이면 열림", "opens when it runs again", "動けば通れます"),
+    }[issue.type]?.() ?? barrierText(g, issue, width)
+  );
+}
+function roomRow(row, expanded, p) {
+  const room = roomOf(g, row.room),
+    state = stateOf(row);
+  const extra = row.walk != null ? row.walk - row.onFoot : 0;
+  const button = el(
+    "button",
+    {
+      type: "button",
+      className: "line",
+      "aria-expanded": String(expanded),
+      "data-room": row.room,
+      onclick: () => openRoom(expanded ? null : row.room),
+    },
+    el("span", { textContent: roomTitle(room) }),
+    el(
+      "span",
+      {},
+      el("span", {
+        className: state === "shut" ? "bad-text" : "",
+        textContent:
+          row.room === begin
+            ? T("출발", "start", "出発")
+            : state === "open"
+              ? metres(row.walk)
+              : state === "staff"
+                ? T("직원 구역", "staff only", "職員用")
+                : T("막힘", "blocked", "通れない"),
+      }),
+      extra > 0
+        ? el("small", {
+            className: "warm-text",
+            textContent: T(
+              `걸어서보다 +${metres(extra)}`,
+              `+${metres(extra)} vs on foot`,
+              `徒歩より +${metres(extra)}`,
+            ),
+          })
+        : null,
+    ),
+  );
+  if (!expanded) return el("li", {}, button);
+  const reasons =
+    row.walk == null ? row.barriers : (row.shortcut?.issues ?? []);
+  const access = el("select", {
+    onchange: () => {
+      if (access.value) spaceEdits[room.index] = access.value === "true";
+      else delete spaceEdits[room.index];
+      update();
+      focusRow();
+    },
+  });
+  for (const [value, label] of [
+    [
+      "",
+      T("도면 기록대로", "As recorded", "図面の記録どおり") +
+        " (" +
+        (room.public == null
+          ? T("기록 없음", "none", "記録なし")
+          : room.public
+            ? T("개방", "open", "開放")
+            : T("직원용", "staff", "職員用")) +
+        ")",
+    ],
+    ["true", T("열어 두기", "Treat as open", "開放とみなす")],
+    ["false", T("막아 두기", "Treat as closed", "閉鎖とみなす")],
+  ])
+    access.add(new Option(label, value));
+  access.value = String(spaceEdits[room.index] ?? "");
+  return el(
+    "li",
+    {},
+    button,
+    el(
+      "div",
+      { className: "more" },
+      ...(row.room === begin
+        ? []
+        : row.walk == null && !reasons.length
+          ? [el("p", { textContent: noWay() })]
+          : reasons.map((b) =>
+              el("p", { textContent: barrierText(g, b, p.width) }),
+            )),
+      el(
+        "div",
+        { className: "row" },
+        el(
+          "label",
+          {},
+          el("span", {
+            className: "note",
+            textContent: T("드나들기", "Access", "出入り"),
+          }),
+          access,
+        ),
+      ),
+      room.area
+        ? el("small", {
+            textContent:
+              T("순면적 ", "Net area ", "正味面積 ") +
+              measure(room.area, " m²"),
+          })
+        : null,
+    ),
+  );
+}
+const measure = (m, unit) =>
+  m
+    ? (m.factor === 1 ? "" : m.raw + " × " + m.factor + " → ") +
+      number(m.value, 4) +
+      unit
+    : T("기록 없음", "not recorded", "記録なし");
+function focusRow() {
+  const id = chosen?.room
+    ? `[data-room="${chosen.room}"]`
+    : `[data-door="${chosen?.door}"]`;
+  document.querySelector(id)?.focus({ preventScroll: true });
+}
+function openRoom(room) {
+  chosen = room ? { room } : null;
+  roomPanel();
+  scene();
+  if (room) focusRow();
+}
+
+/* ---------- doors ---------- */
+const why = {
+  "inside-solid": () =>
+    T(
+      "문 중심이 벽·기둥 안",
+      "its centre lies inside a wall or column",
+      "扉の中心が壁・柱の中",
+    ),
+  occluded: () =>
+    T(
+      "벽·기둥에 가림",
+      "a wall or column is in the way",
+      "壁・柱にさえぎられている",
+    ),
+  overlap: () =>
+    T(
+      "공간이 겹치거나 경계에 닿음",
+      "rooms overlap or touch there",
+      "空間が重なる、または境界に接する",
+    ),
+  "missing-space": () =>
+    T(
+      "옆 공간 기록 부족",
+      "no room recorded on one side",
+      "隣の空間の記録が足りない",
+    ),
+  inconsistent: () =>
+    T(
+      "한쪽에 서로 다른 공간",
+      "different rooms on one side",
+      "片側に異なる空間がある",
+    ),
+  "same-space": () =>
+    T("양쪽이 같은 공간", "the same room on both sides", "両側が同じ空間"),
+  "no-geometry": () =>
+    T("문 형상 없음", "the door has no shape", "扉の形状がない"),
+  level: () =>
+    T("층을 정할 수 없음", "its floor is unclear", "階を特定できない"),
+  orientation: () =>
+    T("문 방향 불명확", "its direction is unclear", "扉の向きが不明"),
+};
+const origin = (source) =>
+  ({
+    manual: T("직접 입력", "entered by you", "手入力"),
+    conflict: T("기록이 서로 다름", "records disagree", "記録が食い違う"),
+    assumed: T("가정", "assumed", "仮定"),
+    unknown: T("기록 없음", "not recorded", "記録なし"),
+  })[source] ?? source;
+function doorPanel() {
+  const p = rules();
+  const suspect = (d) => {
+    const { value } = doorValue(d, p);
+    return !d.mapped || value == null || (p.width && value < p.width);
+  };
+  const all = portals(),
+    marked = all.filter(suspect);
+  const filter = $("filter"),
+    asked = filter.value;
+  filter.replaceChildren(
+    new Option(
+      T(
+        `좁거나 기록 없는 문 (${marked.length})`,
+        `Narrow or not recorded (${marked.length})`,
+        `狭い、または記録なし (${marked.length})`,
+      ),
+      "marked",
+    ),
+    new Option(
+      T(
+        `모든 문 (${all.length})`,
+        `All doors (${all.length})`,
+        `すべての扉 (${all.length})`,
+      ),
+      "all",
+    ),
+  );
+  filter.value = asked || (marked.length ? "marked" : "all");
+  let list = filter.value === "all" ? all : marked;
+  const held = chosen?.door;
+  if (held && !list.some((d) => d.index === held)) {
+    list = all;
+    filter.value = "all";
+  }
+  $("doorRows").replaceChildren(
+    ...(list.length
+      ? list.map((d) => doorRow(d, held === d.index, p))
+      : [
+          el("li", {
+            className: "note",
+            style: "padding: 14px 8px",
+            textContent: all.length
+              ? T(
+                  "걸리는 문이 없습니다.",
+                  "No door stands out.",
+                  "問題のある扉はありません。",
+                )
+              : T(
+                  "이 파일에는 문이 없습니다.",
+                  "This file has no doors.",
+                  "このファイルには扉がありません。",
+                ),
+          }),
+        ]),
+  );
+}
+function doorRow(d, expanded, p) {
+  const v = doorValue(d, p);
+  const narrow = p.width && v.value != null && v.value < p.width;
+  const state = !d.mapped
+    ? d.f == null
+      ? T("위치 미상", "place unknown", "位置不明")
+      : T("경로와 떨어져 있음", "not on any walkway", "経路から離れている")
+    : v.value == null
+      ? T("기록 없음", "not recorded", "記録なし")
+      : narrow
+        ? T("좁음", "too narrow", "狭い")
+        : v.source === "assumed" || v.source === "manual"
+          ? origin(v.source)
+          : "";
+  const button = el(
+    "button",
+    {
+      type: "button",
+      className: "line",
+      "aria-expanded": String(expanded),
+      "data-door": d.index,
+      onclick: () => openDoor(expanded ? null : d.index),
+    },
+    el(
+      "span",
+      {},
+      doorTitle(g, d),
+      el("small", { textContent: d.f == null ? "" : floorName(d.f) }),
+    ),
+    el(
+      "span",
+      {},
+      v.value == null ? "—" : metres(number(v.value, 4), 2),
+      el("small", {
+        className: narrow ? "bad-text" : v.value == null ? "warm-text" : "",
+        textContent: state,
+      }),
+    ),
+  );
+  if (!expanded) return el("li", {}, button);
+  const input = el("input", {
+    type: "number",
+    min: 0.01,
+    max: 20,
+    step: "any",
+    placeholder: "m",
+    value: doorEdits[d.index] ?? "",
+  });
+  const apply = () => {
+    if (!input.reportValidity()) return;
+    if (input.value) doorEdits[d.index] = input.valueAsNumber;
+    else delete doorEdits[d.index];
+    update();
+    focusRow();
+  };
+  input.onkeydown = (e) => e.key === "Enter" && apply();
+  return el(
+    "li",
+    {},
+    button,
+    el(
+      "div",
+      { className: "more" },
+      el("div", {
+        textContent:
+          T("유효 폭: ", "Clear width: ", "有効幅：") +
+          (d.conflict
+            ? origin("conflict")
+            : d.clear
+              ? d.clear.source + " " + measure(d.clear, " m")
+              : origin("unknown")),
+      }),
+      el("div", {
+        textContent:
+          T("전체 폭: ", "Overall width: ", "全体幅：") +
+          measure(d.overall, " m"),
+      }),
+      el("div", {
+        textContent:
+          T("양쪽 공간: ", "Rooms on both sides: ", "両側の空間：") +
+          (d.adjacent
+            ? d.adjacent.map((i) => roomTitle(roomOf(g, i))).join(" ↔ ") +
+              T(" (추정)", " (inferred)", "（推定）")
+            : T("알 수 없음", "unknown", "不明") + " · " + why[d.reason]()),
+      }),
+      el(
+        "div",
+        { className: "row" },
+        el(
+          "label",
+          {},
+          el("span", {
+            className: "note",
+            textContent: T("잰 폭 (m)", "Measured width (m)", "実測幅 (m)"),
+          }),
+          input,
+        ),
+        el("button", {
+          type: "button",
+          className: "primary",
+          textContent: T("적용", "Apply", "適用"),
+          onclick: apply,
+        }),
+        d.index in doorEdits
+          ? el("button", {
+              type: "button",
+              textContent: T("되돌리기", "Undo", "元に戻す"),
+              onclick: () => {
+                delete doorEdits[d.index];
+                update();
+                focusRow();
+              },
+            })
+          : null,
+      ),
+    ),
+  );
+}
+function openDoor(door) {
+  chosen = door ? { door } : null;
+  if (tab !== "doors") return showTab("doors", true);
+  doorPanel();
+  scene(true);
+  if (door) focusRow();
+}
+$("filter").onchange = () => {
+  chosen = null;
+  doorPanel();
+  scene();
+};
+
+/* ---------- two points ---------- */
+const kind = (k) => (k === "lift" ? "EV" : "ST");
+const coord = (i) => {
+  const [x, z] = g.nodes[i].p;
+  return [number(x - g.x0, 3), number(z - g.z0, 3)];
+};
+function pointPanel() {
+  const p = rules();
+  $("info").textContent = joining
+    ? T(
+        `${floorName(g.nodes[joining.node].f)}에서 시작했습니다. 다른 층을 열고 이을 곳을 누르세요.`,
+        `Started on ${floorName(g.nodes[joining.node].f)}. Open another floor and tap where it arrives.`,
+        `${floorName(g.nodes[joining.node].f)}から始めました。別の階を開き、つなぐ場所を押してください。`,
+      )
+    : T(
+        "도면을 눌러 출발점과 도착점을 바꾸거나 층을 이을 수 있습니다.",
+        "Tap the plan to move the start or the goal, or to link floors.",
+        "図面を押すと、出発点と到着点の変更や階の接続ができます。",
+      );
+  const rides = result?.steps.filter((e) => e.kind !== "walk").length;
+  $("numbers").replaceChildren(
+    ...[
+      [T("걷는 거리", "Walking", "歩く距離"), result && metres(result.walk)],
+      [T("층간 이동", "Floor changes", "階の移動"), result && String(rides)],
+      [
+        T("비교 비용", "Route cost", "比較コスト"),
+        result && String(number(result.cost, 1)),
+      ],
+    ].map(([k, v]) =>
+      el(
+        "div",
+        {},
+        el("dt", { textContent: k }),
+        el("dd", { textContent: v || "—" }),
+      ),
+    ),
+  );
+  for (const id of ["play", "move", "desk", "transfer", "save"])
+    $(id).disabled = !result;
+  progress = 0;
+  $("move").value = 0;
+  if (result) {
+    $("desk").max = result.steps.length;
+    $("desk").value = defaultDesk(result);
+  }
+  deskInfo();
+  $("position").textContent = floorName(g.nodes[first].f);
+  $("signs").replaceChildren(
+    ...(result?.signs ?? []).map((s) =>
+      el("button", {
+        type: "button",
+        textContent:
+          floorName(g.nodes[s.node].f) +
+          " " +
+          s.arrow +
+          (s.target === g.nodes[s.node].f ? "" : " → " + floorName(s.target)),
+        onclick: () => {
+          pause();
+          seek(s.i / (result.path.length - 1));
+        },
+      }),
+    ),
+  );
+  $("count").textContent = T(
+    `층을 잇는 곳 ${g.links.length}개`,
+    `${g.links.length} links between floors`,
+    `階をつなぐ所 ${g.links.length}か所`,
+  );
+  $("links").replaceChildren(
+    ...g.links.map((l) =>
+      el(
+        "li",
+        {},
+        el(
+          "div",
+          { className: "line" },
+          el("span", {
+            textContent:
+              (l.kind === "lift"
+                ? T("승강기", "Lift", "エレベーター")
+                : T("계단", "Stairs", "階段")) +
+              " " +
+              floorName(g.nodes[l.a].f) +
+              " ↔ " +
+              floorName(g.nodes[l.b].f) +
+              " · x " +
+              coord(l.a).join(", z "),
+          }),
+          el("button", {
+            type: "button",
+            "data-link": kind(l.kind),
+            textContent: T("지우기", "Remove", "削除"),
+            onclick: () => {
+              g.links.splice(g.links.indexOf(l), 1);
+              for (const [a, b] of [
+                [l.a, l.b],
+                [l.b, l.a],
+              ])
+                g.adj[a] = g.adj[a].filter(
+                  (e) => e.to !== b || e.kind !== l.kind,
+                );
+              update();
+            },
+          }),
+        ),
+      ),
+    ),
+  );
+  if (!result && tab === "points") {
+    const { barriers } = explain(g, first, last, $("policy").value, p);
+    $("now").textContent = barriers.length
+      ? barriers.map((b) => barrierText(g, b, p.width)).join(" ")
+      : noWay();
+  }
+}
 function deskInfo() {
+  if (!result) {
+    $("deskInfo").textContent = "—";
+    return;
+  }
   const index = +$("desk").value;
   const before =
     result.steps.slice(0, index).filter((e) => e.kind === "walk").length *
     g.step;
   $("deskInfo").textContent =
-    basename(result.path[index]) +
-    " · 접수 전 " +
-    before +
-    "m / 후 " +
-    (result.walk - before) +
-    "m";
+    floorName(g.nodes[result.path[index]].f) +
+    T(
+      ` · 앞 ${metres(before)} · 뒤 ${metres(result.walk - before)}`,
+      ` · ${metres(before)} before, ${metres(result.walk - before)} after`,
+      `・手前 ${metres(before)}・先 ${metres(result.walk - before)}`,
+    );
 }
 $("desk").oninput = () => {
   pause();
@@ -363,299 +774,528 @@ $("transfer").onclick = () => {
       g,
       result,
       +$("desk").value,
-      profile(),
-      source.includes("합성"),
+      rules(),
+      source !== "own",
     );
     sessionStorage.setItem(transferKey, JSON.stringify(trip));
-    location.assign("/arrival#ifc");
+    location.assign(link("arrival.html") + "#ifc");
   } catch (e) {
-    message(e.message);
+    complain(e.message);
   }
 };
-for (const id of ["width", "door", "sill", "turn", "slope", "outage"])
-  $(id).onchange = () => {
-    if (g && !loading) update();
-  };
-function update() {
-  pause();
-  progress = 0;
-  $("move").value = 0;
-  const rules = profile();
-  result = accessibleRoute(g, first, last, $("policy").value, rules);
-  renderAttributes(g.meta, rules, result, update);
-  $("transfer").disabled = $("desk").disabled = !result;
-  if (result) {
-    $("desk").max = result.steps.length;
-    $("desk").value = defaultDesk(result);
-    deskInfo();
-  } else $("deskInfo").textContent = "경로 없음 · 전송 불가";
-  message(
-    result
-      ? ""
-      : rules.width && !rules.doorCount && rules.door < rules.width
-        ? "가정한 문폭이 필요한 통로 폭보다 좁습니다."
-        : rules.width && rules.slope > 8
-          ? "가정한 경사가 모형의 8% 한도를 초과합니다."
-          : rules.width && rules.sill > 20
-            ? "가정한 문턱이 모형의 20 mm 한도를 초과합니다."
-            : "현재 격자와 조건에서 연결 경로가 없습니다. 층간 연결을 확인하거나 더 촘촘한 격자로 다시 계산하세요. 격자 변경 시 수동 편집이 초기화됩니다.",
-  );
-  $("play").disabled = $("move").disabled = $("save").disabled = !result;
-  $("summary").innerHTML = [
-    ["수평 보행", result ? result.walk + " m" : "—"],
-    [
-      "층간 이동",
-      result
-        ? result.steps.filter((e) => e.kind !== "walk").length + "회"
-        : "—",
-    ],
-    ["경로 비용", result ? +result.cost.toFixed(1) : "—"],
-  ]
-    .map(
-      ([k, v]) =>
-        "<div><small>" + k + "</small><strong>" + v + "</strong></div>",
-    )
-    .join("");
-  $("route").replaceChildren();
-  for (const s of result?.signs ?? []) {
-    const b = document.createElement("button");
-    b.textContent =
-      basename(s.node) +
-      " " +
-      s.arrow +
-      (s.target === g.nodes[s.node].f ? "" : " → " + levelName(s.target));
-    b.onclick = () => {
-      pause();
-      seek(s.i / (result.path.length - 1));
-    };
-    $("route").append(b);
-  }
-  $("position").textContent = basename(first) + " → " + basename(last);
-  $("count").textContent = "층간 연결 검토 · " + g.links.length + "개";
-  $("links").replaceChildren();
-  for (const l of g.links) {
-    const b = document.createElement("button");
-    b.textContent =
-      kind(l.kind) +
-      " " +
-      basename(l.a) +
-      " ↔ " +
-      basename(l.b) +
-      " (" +
-      coord(l.a).join(",") +
-      ") 삭제";
-    b.onclick = () => {
-      g.links.splice(g.links.indexOf(l), 1);
-      for (const [a, b] of [
-        [l.a, l.b],
-        [l.b, l.a],
-      ])
-        g.adj[a] = g.adj[a].filter((e) => e.to !== b || e.kind !== l.kind);
-      update();
-    };
-    $("links").append(b);
-  }
-  rebuild();
-  drawMap();
+function cursor() {
+  const v = progress * (result.path.length - 1),
+    i = Math.floor(v);
+  return [result.path[i], result.path[i + 1] ?? result.path[i], v - i];
 }
 function seek(v) {
   progress = v;
   $("move").value = Math.round(v * 1000);
   const [a, b, t] = cursor();
   const f = g.nodes[t < 0.5 ? a : b].f;
-  if (f !== level()) {
-    $("floor").selectedIndex = f;
-    rebuild();
-  } else draw3();
-  $("position").textContent = levelName(f) + " · " + Math.round(v * 100) + "%";
-  drawMap();
+  if (view.floor() != null && view.floor() !== f) view.show(f);
+  const p = g.nodes[a].p.map((n, i) => n + (g.nodes[b].p[i] - n) * t);
+  $("position").textContent = floorName(f) + " · " + Math.round(v * 100) + "%";
+  view.set({
+    movers: [
+      {
+        p,
+        f: g.nodes[a].f + (g.nodes[b].f - g.nodes[a].f) * t,
+        color: view.colors().warm,
+        r: 8,
+      },
+    ],
+  });
 }
-function select(toolName) {
-  pending = null;
-  tool = toolName;
+function face() {
+  $("play").replaceChildren(icon(running ? "pause" : "play"));
+  $("play").setAttribute(
+    "aria-label",
+    running
+      ? T("멈춤", "Pause", "停止")
+      : T("경로 재생", "Play the route", "経路を再生"),
+  );
+}
+function pause() {
+  cancelAnimationFrame(running);
+  running = null;
+  face();
+}
+$("play").onclick = () => {
+  if (running) return pause();
+  const offset = progress === 1 ? 0 : progress,
+    begun = performance.now();
+  const step = (now) => {
+    const n = Math.min(1, offset + (now - begun) / 12000);
+    seek(n);
+    if (n < 1) running = requestAnimationFrame(step);
+    else pause();
+  };
+  running = requestAnimationFrame(step);
+  face();
+};
+$("move").oninput = () => {
+  pause();
+  seek(+$("move").value / 1000);
+};
+
+/* ---------- drawing ---------- */
+function scene(look) {
+  const p = rules(),
+    c = view.colors();
+  const doors = new Map();
+  for (const d of portals()) {
+    const { value } = doorValue(d, p);
+    if (p.width && value == null) doors.set(d.index, "unknown");
+    else if (p.width && value < p.width) doors.set(d.index, "narrow");
+  }
+  const rooms = new Map();
+  let routes = [],
+    pins = [],
+    marks = [],
+    now = "";
+  if (tab === "points") {
+    routes = result ? [{ steps: result.steps }] : [];
+    pins = [
+      { node: first, hollow: true, label: T("출발", "Start", "出発") },
+      { node: last, label: T("도착", "Goal", "到着") },
+    ];
+    marks = (result?.signs ?? [])
+      .slice(1)
+      .map((s) => ({ node: s.node, text: s.arrow }));
+    now = result
+      ? metres(result.walk) +
+        " · " +
+        floorName(g.nodes[first].f) +
+        " → " +
+        floorName(g.nodes[last].f)
+      : $("now").textContent;
+  } else if (begin) {
+    if (tab === "rooms")
+      for (const row of rows)
+        if (stateOf(row) === "shut") rooms.set(row.room, { line: c.bad });
+    const start = {
+      node: roomPoint(g, roomOf(g, begin)),
+      hollow: true,
+      label: T("출발", "Start", "出発"),
+    };
+    pins = [start];
+    if (chosen?.room && chosen.room !== begin) {
+      found = explain(g, { room: begin }, { room: chosen.room }, "all", p);
+      const way = found.result ?? found.relaxed;
+      if (way) {
+        start.node = way.path[0];
+        routes = [
+          {
+            steps: way.steps,
+            faint: !found.result,
+            color: found.result ? null : c.bad,
+          },
+        ];
+        pins.push({
+          node: way.path.at(-1),
+          label: roomTitle(roomOf(g, chosen.room)),
+        });
+      }
+      rooms.set(chosen.room, { line: found.result ? c.blue : c.bad });
+      now = roomTitle(roomOf(g, chosen.room)) + " · ";
+      now += found.result
+        ? [
+            metres(found.result.walk),
+            ...(found.shortcut?.issues ?? []).map((b) =>
+              barrierText(g, b, p.width),
+            ),
+          ].join(" · ")
+        : found.barriers.length
+          ? found.barriers.map((b) => barrierText(g, b, p.width)).join(" ")
+          : noWay();
+    }
+  }
+  if (tab === "doors" && chosen?.door) {
+    const d = doorOf(g, chosen.door);
+    if (d.adjacent) for (const r of d.adjacent) rooms.set(r, { line: c.blue });
+    now = doorTitle(g, d);
+    if (d.f != null && look)
+      view.focus(d.f, [
+        d.center,
+        ...[-6, 6].flatMap((n) => [
+          [d.center[0] + n, d.center[1]],
+          [d.center[0], d.center[1] + n],
+        ]),
+      ]);
+    if (d.f != null && !doors.has(d.index)) doors.set(d.index, "used");
+  }
+  $("now").textContent =
+    now ||
+    (tab === "doors"
+      ? T(
+          "목록이나 도면에서 문을 고르세요.",
+          "Choose a door in the list or on the plan.",
+          "一覧か図面で扉を選んでください。",
+        )
+      : T(
+          "방을 고르면 길이 보입니다.",
+          "Choose a room to see the way.",
+          "部屋を選ぶと経路が見えます。",
+        ));
+  view.set({
+    routes,
+    pins,
+    marks,
+    rooms,
+    doors,
+    outage: p.outage,
+    movers: [],
+    names: tab === "doors" ? "short" : true,
+    tags: tab === "doors",
+    dots: tab === "points",
+  });
+  legend(doors, rooms);
+}
+function legend(doors) {
+  const states = [...doors.values()];
+  const items = [
+    tab === "rooms" &&
+      rows.some((r) => stateOf(r) === "shut") && [
+        "color-mix(in srgb, var(--bad) 25%, var(--room))",
+        "",
+        T("못 가는 방", "Room out of reach", "行けない部屋"),
+      ],
+    states.includes("narrow") && [
+      "var(--bad)",
+      "dot",
+      T("× 좁은 문", "× Too narrow", "× 狭い扉"),
+    ],
+    states.includes("unknown") && [
+      "var(--warm)",
+      "dot",
+      T("? 폭 기록 없음", "? Width not recorded", "? 幅の記録なし"),
+    ],
+    tab === "points" && [
+      "var(--green)",
+      "dot",
+      T("안내판 후보", "Possible sign", "案内板の候補"),
+    ],
+    spaces().some((s) => s.public === false) && [
+      "repeating-linear-gradient(135deg, var(--edge) 0 2px, var(--staff) 2px 5px)",
+      "",
+      T("직원 구역", "Staff only", "職員用"),
+    ],
+    spaces().some((s) => s.public == null) &&
+      spaces().some((s) => s.public != null) && [
+        "var(--unsure)",
+        "",
+        T("개방 여부 기록 없음", "Access not recorded", "開放の記録なし"),
+      ],
+  ].filter(Boolean);
+  $("legend").replaceChildren(
+    ...items.map(([paint, shape, text]) => {
+      const mark = el("i", { className: shape });
+      mark.style.background = paint;
+      return el("span", {}, mark, text);
+    }),
+  );
+}
+
+/* ---------- tapping the drawing ---------- */
+function pick(hit) {
+  if (tab === "points") return pickPoint(hit);
+  if (hit.door) return openDoor(hit.door.index);
+  if (!hit.room) return;
+  if (tab !== "rooms") showTab("rooms", true);
+  openRoom(hit.room.index);
   document
-    .querySelectorAll("[data-tool]")
-    .forEach((b) => b.classList.toggle("on", b.dataset.tool === tool));
-  $("info").textContent =
-    tool === "start"
-      ? "지도에서 출발 지점을 선택하세요."
-      : tool === "end"
-        ? "층을 바꾼 뒤 도착 지점을 선택하세요."
-        : "연결할 두 층의 지점을 차례로 선택하세요.";
+    .querySelector(`[data-room="${hit.room.index}"]`)
+    ?.scrollIntoView({ block: "nearest" });
 }
-function reset(model, name, sample = false) {
+function pickPoint(hit) {
+  if (hit.node == null)
+    return view.say(hit, floorName(hit.f), [
+      T(
+        "걸을 수 있는 곳을 눌러 주세요.",
+        "Tap a place people can walk.",
+        "歩ける場所を押してください。",
+      ),
+    ]);
+  const place = floorName(hit.f) + " · x " + coord(hit.node).join(", z ");
+  const join = (type) => () => {
+    joining = { node: hit.node, type };
+    pointPanel();
+    $("now").textContent = $("info").textContent;
+  };
+  if (joining) {
+    return view.say(
+      hit,
+      place,
+      [],
+      [
+        [
+          T("여기와 잇기", "Link to here", "ここにつなぐ"),
+          () => {
+            try {
+              g.connect(joining.node, hit.node, joining.type);
+              joining = null;
+              update();
+            } catch (e) {
+              joining = null;
+              update();
+              $("now").textContent = e.message;
+            }
+          },
+          "primary",
+        ],
+        [
+          T("그만두기", "Cancel", "やめる"),
+          () => {
+            joining = null;
+            update();
+          },
+        ],
+      ],
+    );
+  }
+  const move = (which) => () => {
+    if (hit.node === (which === "first" ? last : first)) return;
+    if (which === "first") first = hit.node;
+    else last = hit.node;
+    update();
+  };
+  view.say(
+    hit,
+    place,
+    [],
+    [
+      [T("출발점으로", "Start here", "出発点にする"), move("first")],
+      [T("도착점으로", "Go here", "到着点にする"), move("last"), "primary"],
+      ...(g.levels.length > 1
+        ? [
+            [T("계단 잇기", "Link stairs", "階段をつなぐ"), join("stairs")],
+            [
+              T("승강기 잇기", "Link a lift", "エレベーターをつなぐ"),
+              join("lift"),
+            ],
+          ]
+        : []),
+    ],
+  );
+}
+
+/* ---------- tabs, files ---------- */
+function showTab(name, keepChoice) {
+  tab = name;
+  if (!keepChoice) chosen = null;
+  joining = null;
+  pause();
+  $("tabs").replaceChildren(
+    ...Object.entries(tabs).map(([key, label]) =>
+      el("button", {
+        type: "button",
+        role: "tab",
+        id: "tab-" + key,
+        textContent: label(),
+        "aria-selected": String(key === tab),
+        "aria-pressed": String(key === tab),
+        "aria-controls": key,
+        tabIndex: key === tab ? 0 : -1,
+        onclick: () => {
+          showTab(key);
+          $("tab-" + key).focus();
+        },
+        onkeydown: (e) => {
+          const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (!step) return;
+          const keys = Object.keys(tabs);
+          const next = keys.at((keys.indexOf(tab) + step) % keys.length);
+          showTab(next);
+          $("tab-" + next).focus();
+        },
+      }),
+    ),
+  );
+  for (const key of Object.keys(tabs)) {
+    $(key).hidden = key !== tab;
+    $(key).setAttribute("aria-labelledby", "tab-" + key);
+  }
+  if (!chosen?.door) view.show(g.levels.length > 1 ? null : 0);
+  roomPanel();
+  doorPanel();
+  pointPanel();
+  scene(true);
+}
+function complain(text) {
+  $("message").hidden = !text;
+  $("message").textContent = text ?? "";
+}
+function controls() {
+  const select = $("source");
+  select.replaceChildren(
+    ...Object.entries(samples).map(([key, s]) => new Option(s.name(), key)),
+    ...(source === "own"
+      ? [
+          new Option(
+            T("내 IFC 파일", "Your IFC file", "開いたIFCファイル"),
+            "own",
+          ),
+        ]
+      : []),
+  );
+  select.value = source;
+  $("start").replaceChildren(
+    ...g.levels.map((_, f) => {
+      const group = el("optgroup", { label: floorName(f) });
+      group.append(
+        ...spaces()
+          .filter((r) => r.f === f && roomPoint(g, r) != null)
+          .map((r) => new Option(roomTitle(r), r.index)),
+      );
+      return group.childElementCount ? group : "";
+    }),
+  );
+  $("start").value = begin;
+  $("outage").disabled = !g.links.some((l) => l.kind === "lift");
+  face();
+}
+function reset(model, name) {
   const graph = network(model, +$("grid").value);
   if (model !== parts) {
     doorEdits = {};
     spaceEdits = {};
+    const sample = samples[name];
     for (const key of flags)
-      $(key).checked = sample && key !== "restrictUnknown";
-    $("objects").open = true;
-    if (sample) $("width").value = 0.9;
+      $(key).checked = !!sample?.assume && key !== "restrictUnknown";
+    if (sample) $("width").value = sample.width;
   }
   g = graph;
   parts = model;
   source = name;
-  $("status").textContent =
-    source +
-    "　·　" +
-    g.levels.length +
-    "개 층　·　" +
-    g.nodes.length.toLocaleString("en-US") +
-    "개 보행 지점";
-  $("floor").replaceChildren(
-    ...g.levels.map(
-      (l, i) =>
-        new Option(
-          levelName(i) + "　+" + (l.y - g.levels[0].y).toFixed(1) + " m",
-          i,
-        ),
-    ),
-  );
+  chosen = null;
+  joining = null;
   first = g.nearest(0, [g.x0 + g.w * 0.08, g.z0 + g.h * 0.88]);
   last = g.nearest(g.levels.length - 1, [g.x0 + g.w * 0.92, g.z0 + g.h * 0.12]);
-  select("start");
-  $("policy").value = "all";
-  update();
+  const pool = spaces().filter((r) => roomPoint(g, r) != null);
+  begin = (
+    pool.find((r) => name === "office" && r.name === "112") ??
+    pool.find((r) => roomValue(r, {}) !== false) ??
+    pool[0]
+  )?.index;
+  view.load(g);
+  controls();
+  if (begin) rows = survey(g, { room: begin }, "all", rules());
+  result = accessibleRoute(g, first, last, $("policy").value, rules());
+  $("filter").replaceChildren();
+  showTab(!begin ? "points" : tab);
+  if (tab === "points") update();
 }
-async function load(file, sample = false) {
+async function load(name, file) {
   if (loading) return;
   loading = true;
-  $("busy").hidden = false;
-  $("accessPanel").inert = true;
-  document.querySelector("article").inert = true;
-  $("save").disabled = true;
+  complain();
+  document.querySelector(".plan").inert = true;
+  $("open").disabled = $("source").disabled = true;
+  $("now").textContent = T(
+    "도면을 읽는 중…",
+    "Reading the plan…",
+    "図面を読み込み中…",
+  );
   try {
-    const model = await openIfc(
-      file ?? (sample ? "./doors.ifc" : "./example.ifc"),
-    );
-    reset(
-      model,
-      file
-        ? "IFC · 로컬 도면"
-        : sample
-          ? "IFC4 · 문폭 합성 예시"
-          : "IFC4 · 합성 예시",
-      sample,
-    );
+    const model = file
+      ? await openIfc(file)
+      : name === "own"
+        ? kept()
+        : await samples[name].read();
+    reset(model, file ? "own" : name);
+    if (file) keep(model);
+    else if (name !== "own") keep(null);
   } catch (e) {
-    message(e.message || "IFC 형식을 확인하세요.");
+    complain(e.message);
+    if (g) scene();
   } finally {
     loading = false;
-    $("busy").hidden = true;
-    $("accessPanel").inert = false;
-    document.querySelector("article").inert = !g;
-    $("save").disabled = !result;
+    document.querySelector(".plan").inert = !g;
+    $("open").disabled = $("source").disabled = false;
+    if (g) $("source").value = source;
     $("file").value = "";
   }
 }
-map.onclick = (e) => {
-  const r = map.getBoundingClientRect(),
-    p = unproject(e.clientX - r.left, e.clientY - r.top),
-    i = g.nearest(level(), p);
-  if (length(p, g.nodes[i].p) > g.step)
-    return message("보행 지점 가까이 선택하세요.");
-  if (tool === "start" || tool === "end") {
-    if (i === (tool === "start" ? last : first))
-      return message("다른 지점을 선택하세요.");
-    if (tool === "start") {
-      first = i;
-      select("end");
-    } else last = i;
-  } else {
-    if (pending === null) {
-      pending = i;
-      $("info").textContent = basename(i) + " 선택됨 · 다른 층을 선택하세요.";
-      return;
-    }
-    try {
-      g.connect(pending, i, tool);
-    } catch (e) {
-      return message(e.message);
-    }
-    select(tool);
-  }
+$("more").onclick = () => {
+  const box = $("assume");
+  box.hidden = !box.hidden;
+  $("more").setAttribute("aria-expanded", String(!box.hidden));
+};
+$("open").onclick = () => $("file").click();
+$("file").onchange = () => $("file").files[0] && load(null, $("file").files[0]);
+$("source").onchange = () => load($("source").value);
+$("start").onchange = () => {
+  begin = +$("start").value;
+  chosen = null;
   update();
 };
-$("floor").onchange = () => {
-  pause();
-  drawMap();
-  rebuild();
-};
-$("policy").onchange = update;
+for (const id of [...choices, ...flags, "outage", "staff", "policy"])
+  $(id).onchange = () => g && update();
 $("grid").onchange = () => {
+  const room = begin;
   try {
     reset(parts, source);
+    if (room) {
+      begin = room;
+      $("start").value = room;
+      update();
+    }
   } catch (e) {
     $("grid").value = g.step;
-    message(e.message);
+    complain(e.message);
   }
 };
-$("gates").onclick = () => example(true);
-$("demo").onclick = () => example(false);
-function example(sample) {
-  $("width").value = 0;
-  $("turn").value = 0;
-  $("slope").value = 0;
-  $("sill").value = 0;
-  $("door").value = 1.3;
-  $("outage").checked = false;
-  $("grid").value = 1;
-  load(null, sample);
-}
-$("file").onchange = (e) => {
-  if (e.target.files[0]) load(e.target.files[0]);
+
+/* ---------- exports ---------- */
+$("csv").onclick = () => {
+  const p = rules();
+  const cell = (v) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
+  const head = [
+    T("층", "floor", "階"),
+    T("번호", "number", "番号"),
+    T("이름", "name", "名前"),
+    T("상태", "state", "状態"),
+    T("거리 m", "walking m", "距離 m"),
+    T("걸어서 m", "on foot m", "徒歩 m"),
+    T("이유", "reason", "理由"),
+  ];
+  const lines = rows.map((row) => {
+    const room = roomOf(g, row.room);
+    const reasons =
+      row.walk == null ? row.barriers : (row.shortcut?.issues ?? []);
+    return [
+      room.f + 1,
+      room.name,
+      roomName(room),
+      {
+        open: T("갈 수 있음", "reachable", "行ける"),
+        staff: T("직원 구역", "staff only", "職員用"),
+        shut: T("막힘", "blocked", "通れない"),
+      }[stateOf(row)],
+      row.walk,
+      row.onFoot,
+      reasons.map((b) => barrierText(g, b, p.width)).join(" "),
+    ];
+  });
+  // The mark in front lets spreadsheet programs read Korean and Japanese.
+  const text =
+    "\ufeff" + [head, ...lines].map((r) => r.map(cell).join(",")).join("\r\n");
+  const a = el("a", {
+    download: "rooms.csv",
+    href: URL.createObjectURL(new Blob([text], { type: "text/csv" })),
+  });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
-document
-  .querySelectorAll("[data-tool]")
-  .forEach((b) => (b.onclick = () => select(b.dataset.tool)));
-$("reset").onclick = () => {
-  yaw = 0.57;
-  expanded = false;
-  $("spread").textContent = "층 펼치기";
-  rebuild();
-};
-$("spread").onclick = () => {
-  expanded = !expanded;
-  $("spread").textContent = expanded ? "층 모으기" : "층 펼치기";
-  rebuild();
-};
-stack.onpointerdown = (e) => {
-  drag = [e.clientX, yaw];
-  stack.setPointerCapture(e.pointerId);
-};
-stack.onpointermove = (e) => {
-  if (drag) {
-    yaw = drag[1] - (e.clientX - drag[0]) * 0.009;
-    draw3();
-  }
-};
-stack.onlostpointercapture = () => (drag = null);
-$("move").oninput = (e) => {
-  pause();
-  seek(+e.target.value / 1000);
-};
-$("play").onclick = () => {
-  if (frame) return pause();
-  const offset = progress === 1 ? 0 : progress,
-    start = performance.now();
-  $("play").textContent = "Ⅱ 일시정지";
-  function tick(now) {
-    const n = Math.min(1, offset + (now - start) / 12000);
-    seek(n);
-    if (n < 1) frame = requestAnimationFrame(tick);
-    else pause();
-  }
-  frame = requestAnimationFrame(tick);
-};
-$("save").onclick = () => {
-  const out = {
+$("save").onclick = () =>
+  download("route.json", {
     schema: "wayfinding-levels/1",
     modelOnly: true,
     units: "m",
     axis: "local x right, z down, level index",
     policy: $("policy").value,
-    profile: profile(),
+    profile: rules(),
     deskStep: +$("desk").value,
     walk: result.walk,
     cost: result.cost,
@@ -665,19 +1305,14 @@ $("save").onclick = () => {
       arrow: s.arrow,
       toLevel: s.target + 1,
     })),
-  };
-  const a = document.createElement("a");
-  a.download = "route.json";
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(out)], { type: "application/json" }),
-  );
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-};
-new ResizeObserver(() => {
-  if (g) {
-    drawMap();
-    draw3();
-  }
-}).observe(stack);
-load();
+  });
+
+onLang(() => {
+  if (!g) return;
+  view.words();
+  controls();
+  showTab(tab, true);
+});
+const asked = new URLSearchParams(location.search).get("plan");
+if (Object.hasOwn(samples, asked ?? "")) load(asked);
+else load(kept() ? "own" : "office");
