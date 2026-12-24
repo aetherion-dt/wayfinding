@@ -12,6 +12,16 @@ Compare three policies on the same synthetic arrivals. Follow the visitor who wa
 
 [기본 방문 모형 전체 화면](arrival.png) · [IFC 입력과 접근성 설정](access.png)
 
+## 문폭이 바꾸는 경로 / Door clearance and detours
+
+[다층 길찾기](http://127.0.0.1:8744/building)에서 **문폭 합성 예시**를 누른다. D1 유효폭 820 mm는 0.9 m 조건을 만족하지 않는다. D2 전체 폭을 추정값으로 쓰고 D3 미상 폭을 수동으로 보완하면 42 m를 걷는다. D1에 1.1 m를 입력하고 **적용**하면 28 m 직행으로 바뀐다. **복원** 후 **공개 여부 미상 공간 차단**을 켜면 우회로도 끊긴다.
+
+Try the [synthetic IFC](doors.ifc) with the viewer’s preset. The 42 m detour depends on two assumptions. Importing the file directly leaves both disabled. [Units and route rules](BUILDING.md#attributes)
+
+![Synthetic door sources and space permissions with a 42 m detour](attributes.png)
+
+[회전 합성 IFC](rotated.ifc)를 **IFC 열기**로 불러오면 문 양쪽의 인접 공간 추정과 미상값을 확인할 수 있다. [Nested placements, ambiguity and regression cases](BUILDING.md#rotation) · [두꺼운 벽·차폐·공간 중첩 검증](BUILDING.md#obstructions)
+
 ## IFC에서 출차까지 / From IFC to the exit queue
 
 [다층 경로](http://127.0.0.1:8744/building)에서 경로 조건과 접수 위치를 고른 뒤 **마지막 300m에 적용**을 누른다. 실제로 계산된 구간이 합성 300 m 동선을 대체한다. 예시에서 폭 1.2 m를 선택하면 접수 전 31 m와 접수 후 27 m를 걷는다. 출차 화면에서 같은 차량에 차로를 하나 더 열었을 때를 비교한다.

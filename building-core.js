@@ -1,4 +1,6 @@
-import { blocked, length } from "./geometry.js";
+import { onTriangle, readAttributes, attachAttributes } from "./attributes.js";
+export { onTriangle };
+import { blocked, length, inside } from "./geometry.js";
 const assert = (condition, msg) => {
   if (!condition) throw Error(msg);
 };
@@ -7,10 +9,12 @@ export async function extract(W, api, bytes) {
   const id = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: true });
   assert(id >= 0, "IFC를 열 수 없습니다.");
   try {
-    const pieces = [];
+    const pieces = [readAttributes(W, api, id)];
     let total = 0;
     for (const [type, kind] of [
       ["IFCSLAB", "slab"],
+      ["IFCSPACE", "space"],
+      ["IFCDOOR", "door"],
       ["IFCWALL", "wall"],
       ["IFCCOLUMN", "column"],
       ["IFCSTAIR", "stairs"],
@@ -68,7 +72,7 @@ export async function extract(W, api, bytes) {
               points[indices[j + 1]],
               points[indices[j + 2]],
             ]);
-          if (triangles.length) pieces.push({ kind, lo, hi, triangles });
+          if (triangles.length) pieces.push({ kind, ref, lo, hi, triangles });
           geo.delete();
         }
         mesh.delete?.();
@@ -90,24 +94,13 @@ function section(tri, y) {
   }
   return hits.length === 2 && length(...hits) > 0.00001 ? hits : null;
 }
-export function onTriangle([x, z], tri) {
-  const s = tri.map(([a, , b], i) => {
-    const [u, , v] = tri[(i + 1) % 3];
-    return (u - a) * (z - b) - (v - b) * (x - a);
-  });
-  return s.every((n) => n >= -1e-7) || s.every((n) => n <= 1e-7);
-}
-const inside = (p, lines) =>
-  lines.reduce(
-    (b, [[x, y], [u, v]]) =>
-      b ^
-      Number(
-        y > p[1] !== v > p[1] && p[0] < x + ((u - x) * (p[1] - y)) / (v - y),
-      ),
-    0,
-  );
 export function network(pieces, step = 1) {
   assert([0.5, 1, 2].includes(step), "격자 간격을 확인하세요.");
+  const metadata = pieces.find((p) => p.kind === "attributes");
+  assert(
+    !metadata || (Number.isFinite(metadata.lengthScale) && metadata.lengthScale > 0),
+    "IFC 길이 단위를 확정할 수 없어 경로를 계산하지 않았습니다.",
+  );
   const slabs = pieces
     .filter((p) => p.kind === "slab")
     .sort((a, b) => a.hi[1] - b.hi[1]);
@@ -145,7 +138,7 @@ export function network(pieces, step = 1) {
     if (kind !== "walk") links.push({ a, b, kind, cost });
   };
   levels.forEach((floor, f) => {
-    const solids = [];
+    const solids = (floor.solids = []);
     for (const p of pieces) {
       const y = floor.y + 1;
       if (!["wall", "column"].includes(p.kind) || p.lo[1] > y || p.hi[1] < y)
@@ -231,7 +224,9 @@ export function network(pieces, step = 1) {
         connect(a, b, p.kind);
     }
   }
-  return { nodes, levels, links, adj, nearest, connect, x0, z0, w, h, step };
+  const g = { nodes, levels, links, adj, nearest, connect, x0, z0, w, h, step };
+  attachAttributes(g, pieces);
+  return g;
 }
 // Dijkstra with a binary heap; vertical edges carry model costs in equivalent metres.
 export function route(g, start, goal, policy = "all") {

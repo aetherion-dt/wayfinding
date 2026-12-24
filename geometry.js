@@ -127,6 +127,15 @@ function gap(p, a, b) {
   );
   return Math.hypot(p[0] - a[0] - u * t, p[1] - a[1] - v * t);
 }
+export const inside = (p, lines) =>
+  lines.reduce(
+    (b, [[x, y], [u, v]]) =>
+      b ^
+      Number(
+        y > p[1] !== v > p[1] && p[0] < x + ((u - x) * (p[1] - y)) / (v - y),
+      ),
+    0,
+  );
 export function blocked(a, b, walls, r = 0.38) {
   for (const [p, q] of walls) {
     if (

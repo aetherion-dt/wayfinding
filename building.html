@@ -266,6 +266,49 @@
       opacity: 0.45;
       cursor: not-allowed;
     }
+    #objects {
+      margin-bottom: 14px;
+    }
+    #objectTitle {
+      cursor: pointer;
+      font-weight: 700;
+      padding: 10px 0;
+    }
+    #objectRows {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 355px), 1fr));
+      gap: 8px;
+      margin-top: 12px;
+      max-height: 360px;
+      overflow: auto;
+    }
+    #objectRows strong {
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    #objectRows div {
+      background: #edf5f3;
+      color: #163d3c;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    #objectRows small {
+      display: block;
+      margin: 5px 0;
+      color: #435d61;
+    }
+    #objectRows input {
+      width: 86px;
+      padding: 8px;
+      border: 1px solid #bbcaca;
+      border-radius: 6px;
+    }
+    #objectRows button {
+      padding: 7px;
+      margin-left: 4px;
+    }
   </style>
   <header>
     <span><b>◢</b> AETHERION　/　WAYFINDING</span><a href="/">마지막 300m ↗</a
@@ -278,7 +321,8 @@
         <small id="status">로컬 모델 준비 중</small>
       </div>
       <nav>
-        <button id="demo">예시 복원</button
+        <button id="gates">문폭 합성 예시</button
+        ><button id="demo">예시 복원</button
         ><button id="save">경로 JSON ↓</button
         ><label class="upload"
           >IFC 열기 ＋<input id="file" type="file" accept=".ifc"
@@ -288,6 +332,28 @@
     <div id="busy" role="status">IFC 구성 요소 분석 중…</div>
     <div id="message" role="alert"></div>
     <section id="accessPanel">
+      <details id="objects" hidden>
+        <summary id="objectTitle"></summary>
+        <nav>
+          <label
+            ><input type="checkbox" id="useOverall" />전체 폭을 유효폭으로
+            추정</label
+          >
+          <label
+            ><input type="checkbox" id="fillMissing" />미상 폭에 수동 문폭
+            적용</label
+          >
+          <label
+            ><input type="checkbox" id="restrictUnknown" />공개 여부 미상 공간
+            차단</label
+          >
+        </nav>
+        <small
+          >무단차 경로에서 폭 미상 문은 기본 차단합니다. 격자 미연결 객체는
+          검사에서 제외됩니다. 공간 제한은 모든 경로에 적용합니다.</small
+        >
+        <div id="objectRows"></div>
+      </details>
       <nav>
         <label
           >경로 조건<select id="width">
@@ -297,7 +363,7 @@
           </select></label
         >
         <label
-          >최소 문폭<select id="door">
+          >수동 문폭<select id="door">
             <option value="0.8">80 cm</option>
             <option value="0.95">95 cm</option>
             <option value="1.3" selected>130 cm</option>
@@ -327,9 +393,10 @@
         <label><input type="checkbox" id="outage" />승강기 운행 중단</label>
       </nav>
       <small
-        >무단차 모형은 계단을 제외하고 벽·기둥과의 여유를 검사합니다.
-        문폭·문턱·경사는 전 구간 가정값입니다. 문턱 20 mm 또는 경사 8% 초과 시
-        차단합니다. 접근성 적합 판정은 아닙니다.</small
+        >무단차 모형은 계단을 제외하고 벽·기둥과의 여유를 검사합니다. IFC 문이
+        없으면 수동 문폭을 전 구간에 적용합니다. 문턱·경사는 공통 가정입니다.
+        문턱 20 mm 또는 경사 8% 초과 시 차단합니다. 접근성 적합 판정은
+        아닙니다.</small
       >
       <div class="row" style="margin: 14px 0 0">
         <label for="desk">접수 위치</label

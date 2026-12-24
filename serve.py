@@ -10,6 +10,7 @@ ASSETS = {
     "/journey.js": ("journey.js", "text/javascript"),
     "/cutaway.js": ("cutaway.js", "text/javascript"),
     "/building": ("building.html", "text/html"),
+    "/doors.ifc": ("doors.ifc", "application/octet-stream"),
     "/example.ifc": ("example.ifc", "application/octet-stream"),
     "/web-ifc-api.js": ("node_modules/web-ifc/web-ifc-api.js", "text/javascript"),
     "/web-ifc.wasm": ("node_modules/web-ifc/web-ifc.wasm", "application/wasm"),
@@ -23,6 +24,8 @@ ASSETS = {
     **{
         "/" + name + ".js": (name + ".js", "text/javascript")
         for name in (
+            "attributes",
+            "attribute-panel",
             "mobility",
             "return-trip",
             "flow",

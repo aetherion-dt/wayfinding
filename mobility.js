@@ -1,3 +1,4 @@
+import { doorValue, roomValue } from "./attributes.js";
 import { blocked, length } from "./geometry.js";
 import { onTriangle, route } from "./building-core.js";
 
@@ -13,20 +14,30 @@ function supported(p, floor, radius) {
   }
   return true;
 }
-export function filterGraph(
-  g,
-  { width = 0, door = 1, sill = 0, outage = false, slope = 0 } = {},
-) {
-  if (!width && !outage) return g;
+export function filterGraph(g, profile = {}) {
+  const { width = 0, door = 1, sill = 0, outage = false, slope = 0 } = profile;
+  const portals = g.meta?.doors ?? [];
+  const spaces = g.meta?.spaces ?? [];
+  const widths = portals.map((d) => doorValue(d, profile).value);
+  const excluded = spaces.filter(
+    (r) =>
+      r.f != null &&
+      (roomValue(r, profile) === false ||
+        (profile.restrictUnknown && roomValue(r, profile) == null)),
+  );
+  if (!width && !outage && !excluded.length) return g;
   const radius = width / 2;
   const valid = g.nodes.map(
     ({ p, f }) =>
-      !width ||
-      (door >= width &&
-        sill <= 20 &&
-        slope <= 8 &&
-        !blocked(p, p, g.levels[f].walls, radius) &&
-        supported(p, g.levels[f], radius)),
+      !excluded.some(
+        (r) => r.f === f && r.floor.some((t) => onTriangle(p, t)),
+      ) &&
+      (!width ||
+        ((portals.length || door >= width) &&
+          sill <= 20 &&
+          slope <= 8 &&
+          !blocked(p, p, g.levels[f].walls, radius) &&
+          supported(p, g.levels[f], radius))),
   );
   const adj = g.adj.map((edges, i) =>
     !valid[i]
@@ -35,10 +46,26 @@ export function filterGraph(
           if (!valid[e.to]) return false;
           if (e.kind === "stairs") return !width;
           if (e.kind === "lift") return !outage;
-          if (!width) return true;
           const { p, f } = g.nodes[i],
             q = g.nodes[e.to].p,
             floor = g.levels[f];
+          if (
+            excluded.some(
+              (r) =>
+                r.f === f &&
+                r.floor.some((t) =>
+                  onTriangle([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], t),
+                ),
+            )
+          )
+            return false;
+          if (!width) return true;
+          if (
+            e.doors?.some(
+              (index) => widths[index - 1] == null || widths[index - 1] < width,
+            )
+          )
+            return false;
           return (
             !blocked(p, q, floor.walls, radius) &&
             supported([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], floor, radius)

@@ -288,6 +288,15 @@ function drawMap() {
           kind(l.kind),
           13,
         );
+  const used = new Set(result?.steps.flatMap((e) => e.doors ?? []));
+  for (const d of g.meta?.doors ?? [])
+    if (d.f === f && d.mapped)
+      mark(
+        d.center,
+        used.has(d.index) ? "#007762" : "#87521e",
+        "D" + d.index,
+        12,
+      );
   for (const [i, col, label] of [
     [first, "#2153be", "S"],
     [last, "#e35a28", "E"],
@@ -309,8 +318,17 @@ function pause() {
   frame = null;
   $("play").textContent = "▶ 경로 재생";
 }
+import { renderAttributes } from "./attribute-panel.js";
+let doorEdits = {},
+  spaceEdits = {};
+const flags = ["useOverall", "fillMissing", "restrictUnknown"];
+for (const key of flags) $(key).onchange = () => update();
 function profile() {
   return {
+    doorEdits,
+    spaceEdits,
+    doorCount: g.meta?.doors.length ?? 0,
+    ...Object.fromEntries(flags.map((key) => [key, $(key).checked])),
     width: +$("width").value,
     door: +$("door").value,
     sill: +$("sill").value,
@@ -363,6 +381,7 @@ function update() {
   $("move").value = 0;
   const rules = profile();
   result = accessibleRoute(g, first, last, $("policy").value, rules);
+  renderAttributes(g.meta, rules, result, update);
   $("transfer").disabled = $("desk").disabled = !result;
   if (result) {
     $("desk").max = result.steps.length;
@@ -372,7 +391,7 @@ function update() {
   message(
     result
       ? ""
-      : rules.width && rules.door < rules.width
+      : rules.width && !rules.doorCount && rules.door < rules.width
         ? "가정한 문폭이 필요한 통로 폭보다 좁습니다."
         : rules.width && rules.slope > 8
           ? "가정한 경사가 모형의 8% 한도를 초과합니다."
@@ -463,8 +482,16 @@ function select(toolName) {
         ? "층을 바꾼 뒤 도착 지점을 선택하세요."
         : "연결할 두 층의 지점을 차례로 선택하세요.";
 }
-function reset(model, name) {
+function reset(model, name, sample = false) {
   const graph = network(model, +$("grid").value);
+  if (model !== parts) {
+    doorEdits = {};
+    spaceEdits = {};
+    for (const key of flags)
+      $(key).checked = sample && key !== "restrictUnknown";
+    $("objects").open = true;
+    if (sample) $("width").value = 0.9;
+  }
   g = graph;
   parts = model;
   source = name;
@@ -490,7 +517,7 @@ function reset(model, name) {
   $("policy").value = "all";
   update();
 }
-async function load(file) {
+async function load(file, sample = false) {
   if (loading) return;
   loading = true;
   $("busy").hidden = false;
@@ -503,7 +530,9 @@ async function load(file) {
     const bytes = new Uint8Array(
       await (file
         ? file.arrayBuffer()
-        : fetch("/example.ifc").then((r) => r.arrayBuffer())),
+        : fetch(sample ? "/doors.ifc" : "/example.ifc").then((r) =>
+            r.arrayBuffer(),
+          )),
     );
     if (!new TextDecoder().decode(bytes.slice(0, 100)).includes("ISO-10303-21"))
       throw Error("STEP 형식의 IFC 파일이 필요합니다.");
@@ -524,7 +553,15 @@ async function load(file) {
         done("IFC 모듈을 불러오지 못했습니다. npm ci 설치를 확인하세요.");
       worker.postMessage(bytes, [bytes.buffer]);
     });
-    reset(model, file ? "IFC · 로컬 도면" : "IFC4 · 합성 예시");
+    reset(
+      model,
+      file
+        ? "IFC · 로컬 도면"
+        : sample
+          ? "IFC4 · 문폭 합성 예시"
+          : "IFC4 · 합성 예시",
+      sample,
+    );
   } catch (e) {
     message(e.message || "IFC 형식을 확인하세요.");
   } finally {
@@ -578,7 +615,9 @@ $("grid").onchange = () => {
     message(e.message);
   }
 };
-$("demo").onclick = () => {
+$("gates").onclick = () => example(true);
+$("demo").onclick = () => example(false);
+function example(sample) {
   $("width").value = 0;
   $("turn").value = 0;
   $("slope").value = 0;
@@ -586,8 +625,8 @@ $("demo").onclick = () => {
   $("door").value = 1.3;
   $("outage").checked = false;
   $("grid").value = 1;
-  load();
-};
+  load(null, sample);
+}
 $("file").onchange = (e) => {
   if (e.target.files[0]) load(e.target.files[0]);
 };

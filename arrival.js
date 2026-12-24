@@ -245,9 +245,10 @@ function reset() {
         "휠체어 모형은 IFC 화면에서 무단차 경로를 먼저 선택하세요.";
     } else
       $("mobilityNote").textContent =
-        "무단차 경로 · 최소 문폭 가정 " +
-        p.door +
-        " m · 문턱 " +
+        (p.doorCount
+          ? "무단차 경로 · 개별 문폭 조건"
+          : "무단차 경로 · 최소 문폭 가정 " + p.door + " m") +
+        " · 문턱 " +
         p.sill +
         " mm · 경사 " +
         p.slope +
