@@ -286,8 +286,8 @@ export function network(pieces, step = 1) {
 // Dijkstra with a binary heap; vertical edges carry model costs in equivalent metres.
 function spread(g, start, policy, goal, visit) {
   const d = g.nodes.map(() => Infinity),
-    heap = [[0, start]];
-  d[start] = 0;
+    heap = [start].flat().map((i) => [0, i]);
+  for (const [, i] of heap) d[i] = 0;
   while (heap.length) {
     const [cost, i] = heap[0],
       last = heap.pop();
@@ -320,10 +320,11 @@ function spread(g, start, policy, goal, visit) {
   }
   return d;
 }
-// Model cost and metres walked to every point. Unreachable points stay Infinity.
+// Model cost and metres walked to every point from a point or from the nearest
+// of several. Unreachable points stay Infinity.
 export function reach(g, start, policy = "all") {
   const metres = g.nodes.map(() => Infinity);
-  metres[start] = 0;
+  for (const i of [start].flat()) metres[i] = 0;
   const cost = spread(g, start, policy, null, (i, e) => {
     metres[e.to] = metres[i] + (e.kind === "walk" ? g.step : 0);
   });

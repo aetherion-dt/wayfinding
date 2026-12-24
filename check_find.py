@@ -1,0 +1,74 @@
+"""The entry page: ask for a room, read the way, then put something in it."""
+
+from pages import OUTPUT, visit
+
+with visit() as v:
+    page = v.open("index.html")
+    read, who = page.inner_text, page.locator("#who button")
+    assert "29 m" in who.nth(0).inner_text() and "44 m" in who.nth(1).inner_text()
+    assert read("#total") == "29 m" and "D24" not in read("#why")
+    page.screenshot(path=OUTPUT / "find.png")
+
+    who.nth(1).click()
+    assert read("#total") == "44 m" and "D24" in read("#why")
+    # Step by step: the text, the list and the buttons agree.
+    steps = page.locator("#steps button").count()
+    for i in range(1, steps):
+        page.click("#next")
+        assert read("#now").startswith(f"{i}/{steps - 1}")
+        assert page.locator("#steps [aria-current=step]").count() == 1
+    assert page.is_disabled("#next")
+    page.locator("#steps button").last.click()
+
+    page.check("#outage")
+    assert read("#total") == "휠체어로 갈 수 없습니다" and "승강기" in read("#why")
+    page.locator("#why button").click()
+    assert not page.is_checked("#outage") and read("#total") == "44 m"
+
+    # Closing a door in the list says which door is the reason.
+    who.nth(0).click()
+    page.select_option("#shut", "24")
+    assert "24" in page.url and "D24" in read("#closed")
+    detour = read("#total")
+    assert detour != "29 m"
+    page.reload()
+    page.wait_for_selector("html.ready")
+    assert read("#total") == detour, "the address keeps the question"
+    page.locator("#closed button").first.click()
+    assert read("#total") == "29 m"
+    page.click("#swap")
+    assert read("#total") == "29 m"
+
+    # Tapping the drawing offers the same choices.
+    page.locator("#stage canvas").scroll_into_view_if_needed()
+    page.locator("#stage").get_by_role("button", name="3층").click()
+    box = page.locator("#stage canvas").bounding_box()
+    page.mouse.click(box["x"] + box["width"] * 0.7, box["y"] + box["height"] * 0.3)
+    assert page.locator("#stage .say, #stage [role=dialog]").count()
+
+    # Addresses from someone else, in other languages, and a broken one.
+    v.open("index.html", "?from=112&to=213&who=wheels&lang=en")
+    assert "no recorded clear width" in read("#why")
+    assert read("#total") == "No step-free way"
+    v.open("index.html", "?from=nowhere&to=307&closed=x-9999&lang=ja")
+    assert page.locator("#to option:checked").inner_text().startswith("307")
+
+    # An own file replaces the sample and follows to the other pages.
+    page.set_input_files("#pick", "example.ifc")
+    page.wait_for_selector("#sample:visible")
+    page.set_input_files(
+        "#pick",
+        {"name": "x.ifc", "mimeType": "text/plain", "buffer": b"not a model"},
+    )
+    page.wait_for_selector("#fileMessage:visible")
+    assert page.locator("#sample").is_visible(), "a bad file keeps the open one"
+
+with visit(width=390, height=844, lang="en", has_touch=True, is_mobile=True) as v:
+    page = v.open("index.html")
+    for lang in ("ko", "en", "ja"):
+        page.select_option("#language", lang)
+        assert page.evaluate("document.documentElement.lang") == lang
+        v.fits()
+    page.click("#theme")
+    v.fits()
+print("Entry page: route, reasons, address, own file, three languages, five widths OK")

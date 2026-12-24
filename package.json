@@ -2,12 +2,13 @@
   "name": "wayfinding-lab",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "python3 pages.py"
+  },
   "dependencies": {
     "three": "0.180.0",
     "web-ifc": "0.0.72"
-  },
-  "scripts": {
-    "test": "node --test routes.test.js attributes.test.js studio.test.js building.test.js arrival.test.js flow.test.js"
   },
   "devDependencies": {
     "gltf-validator": "2.0.0-dev.3.10"

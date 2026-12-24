@@ -30,7 +30,7 @@ def assets():
     found = {"/" + name: name for name in site["pages"] + site["files"]}
     found.update({"/" + name: path for name, path in site["vendor"].items()})
     found.update({"/" + name[: -len(".html")]: name for name in site["pages"]})
-    found["/"] = found["/arrival"] = "index.html"
+    found["/"] = "index.html"
     return found
 
 

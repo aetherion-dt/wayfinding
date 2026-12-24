@@ -41,6 +41,26 @@ export function unpack(items) {
   });
 }
 
+/* An opened file stays with this tab, so the other pages can use it too. It is
+   gone when the tab closes; a model too large to keep is simply not carried. */
+const key = "wayfinding.model";
+export function keep(pieces) {
+  try {
+    if (pieces) sessionStorage.setItem(key, JSON.stringify(pack(pieces)));
+    else sessionStorage.removeItem(key);
+  } catch {
+    sessionStorage.removeItem(key);
+  }
+}
+export function kept() {
+  try {
+    const items = JSON.parse(sessionStorage.getItem(key));
+    return items && unpack(items);
+  } catch {
+    return null;
+  }
+}
+
 const beside = (name) => new URL(name, import.meta.url).href;
 export async function openSample() {
   const reply = await fetch(beside("./office.json"));

@@ -217,23 +217,21 @@ const cheapest = (list, cost) => {
   return best != null && Number.isFinite(cost[best]) ? best : null;
 };
 
-/* Why there is no route, or why it is longer than it could be. `last` is a
-   walking point, or { room } for the first point reached inside that room.
+/* Why there is no route, or why it is longer than it could be. Either end is a
+   walking point or { room }: between rooms the way runs from edge to edge, so
+   going there and coming back measure the same.
    barriers: the fewest things to change before a route exists.
    shortcut: the shortest way if every such rule were lifted. */
 export function explain(g, first, last, policy, profile) {
-  const inside = last.room ? insideOf(g, last.room) : null;
+  const points = (end) => (end.room ? insideOf(g, end.room) : [end]);
+  const starts = points(first),
+    goals = points(last);
   const run = (penalty) => {
-    let goal = last;
-    if (inside) {
-      const graph = filterGraph(g, profile, penalty);
-      goal = inside.includes(first)
-        ? first
-        : cheapest(inside, reach(graph, first, policy).cost);
-    }
-    return goal == null
-      ? null
-      : accessibleRoute(g, first, goal, policy, profile, penalty);
+    const graph = filterGraph(g, profile, penalty);
+    const goal = cheapest(goals, reach(graph, starts, policy).cost);
+    if (goal == null) return null;
+    const start = cheapest(starts, reach(graph, goal, policy).cost);
+    return accessibleRoute(g, start, goal, policy, profile, penalty);
   };
   const result = run();
   if (!result) {
@@ -270,15 +268,15 @@ export function roomPoint(g, room, width = 0) {
   );
 }
 
-// Every room from one starting point: metres now, metres on foot with nothing
-// in the way, and what blocks the rooms that cannot be reached.
+/* Every room from one starting point or { room }. walk: metres now, onFoot: metres with
+   stairs and nothing in the way, best: metres for the same traveller if every
+   changeable obstacle were gone. Unreachable is null, never zero. */
 export function survey(g, start, policy, profile) {
-  const now = reach(filterGraph(g, profile), start, policy);
-  const open = reach(
-    filterGraph(g, { staff: profile.staff, spaceEdits: profile.spaceEdits }),
-    start,
-    "all",
-  );
+  const free = { staff: profile.staff, spaceEdits: profile.spaceEdits };
+  const starts = start.room ? insideOf(g, start.room) : start;
+  const now = reach(filterGraph(g, profile), starts, policy),
+    open = reach(filterGraph(g, free), starts, "all"),
+    ideal = reach(filterGraph(g, profile, 0), starts, policy);
   const metres = (inside, { cost, metres }) => {
     const i = cheapest(inside, cost);
     return i == null ? null : metres[i];
@@ -287,17 +285,54 @@ export function survey(g, start, policy, profile) {
     .filter((r) => r.f != null)
     .map(({ index: room }) => {
       const inside = insideOf(g, room);
-      const walk = metres(inside, now);
-      return {
+      const row = {
         room,
-        walk,
+        walk: metres(inside, now),
         onFoot: metres(inside, open),
-        barriers:
-          walk == null && inside.length
-            ? explain(g, start, { room }, policy, profile).barriers
-            : [],
+        best: metres(inside, ideal),
+        barriers: [],
+        shortcut: null,
       };
+      // Turning space is judged along a path, so those rooms are routed singly.
+      if (
+        inside.length &&
+        (row.walk == null || row.best < row.walk || profile.turn)
+      ) {
+        const { result, barriers, shortcut } = explain(
+          g,
+          start,
+          { room },
+          policy,
+          profile,
+        );
+        Object.assign(row, { walk: result?.walk ?? null, barriers, shortcut });
+      }
+      return row;
     });
+}
+/* What to look at first: each obstacle with the rooms it closes and the metres
+   it adds. Rooms kept for staff are a rule, not a fault, and are left out. */
+export function repairs(rows) {
+  const found = new Map();
+  for (const row of rows) {
+    const issues =
+      row.walk == null ? row.barriers : (row.shortcut?.issues ?? []);
+    if (!issues.length || issues.some((b) => b.type === "room")) continue;
+    for (const issue of issues) {
+      const id = issue.type + (issue.door ?? "");
+      if (!found.has(id))
+        found.set(id, { issue, closes: [], lengthens: [], metres: 0 });
+      const item = found.get(id);
+      if (row.walk == null) item.closes.push(row.room);
+      else if (row.shortcut.saves > 0) {
+        item.lengthens.push(row.room);
+        item.metres += row.shortcut.saves;
+      }
+    }
+  }
+  return [...found.values()]
+    .filter((r) => r.closes.length || r.lengthens.length)
+    .sort((a, b) => b.closes.length - a.closes.length || b.metres - a.metres);
 }
 
 export const transferKey = "wayfinding.trip.v2";

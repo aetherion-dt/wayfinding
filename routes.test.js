@@ -4,16 +4,15 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { extract, network } from "./building-core.js";
 import { directions } from "./directions.js";
-import { explain, roomAt, roomPoint, survey } from "./mobility.js";
+import { explain, repairs, roomAt, survey } from "./mobility.js";
 import { pack, unpack } from "./model-file.js";
 
 const saved = JSON.parse(readFileSync("office.json"));
 const g = network(unpack(saved));
-const room = (name, floor) =>
-  g.meta.spaces.find(
-    (s) => s.description === name && (floor == null || s.f === floor - 1),
-  );
-const entrance = roomPoint(g, room("Main entrance"));
+// By name, or by number where several rooms share a name.
+const room = (name) =>
+  g.meta.spaces.find((s) => s.name === name || s.description === name);
+const entrance = { room: room("Main entrance").index };
 const to = (name, profile = {}, policy = "all") =>
   explain(g, entrance, { room: room(name).index }, policy, profile);
 const wheels = { width: 0.9 };
@@ -53,8 +52,25 @@ test("the same trip on foot, on wheels and with the lift out of service", () => 
   assert.equal(to("Boardroom", { outage: true }).result.walk, 29);
 });
 
+test("there and back measure the same", () => {
+  const rooms = g.meta.spaces.filter((s) => s.f != null);
+  for (const profile of [{ staff: true }, { staff: true, width: 0.9 }])
+    for (const a of rooms.filter((_, i) => i % 3 === 0))
+      for (const b of rooms.filter((r) => r.index > a.index)) {
+        const [out, back] = [
+          [a, b],
+          [b, a],
+        ].map(
+          ([from, to]) =>
+            explain(g, { room: from.index }, { room: to.index }, "all", profile)
+              .result?.walk,
+        );
+        assert.equal(out, back, a.name + " " + b.name);
+      }
+});
+
 test("a closed door, an unmeasured door and a staff area each say why", () => {
-  assert.deepEqual(to("Meeting room 302", { closed: [35] }).barriers, [
+  assert.deepEqual(to("307", { closed: [35] }).barriers, [
     { type: "closed", door: 35 },
   ]);
   assert.deepEqual(to("Kitchen", wheels).barriers, [
@@ -76,7 +92,7 @@ test("a closed door, an unmeasured door and a staff area each say why", () => {
 
 test("closing a door used by a route never shortens it", () => {
   for (const profile of [{}, wheels, { staff: true }])
-    for (const name of ["Cafe", "Boardroom", "Meeting room 305"]) {
+    for (const name of ["Cafe", "Boardroom", "314"]) {
       const before = to(name, profile).result;
       for (const door of doorsOn(before ?? { steps: [] })) {
         const after = to(name, { ...profile, closed: [door] });
@@ -117,4 +133,45 @@ test("the survey agrees with single routes and separates unknown from closed", (
   assert.deepEqual([of("Boardroom").walk, of("Boardroom").onFoot], [44, 29]);
   assert.equal(of("Kitchen").barriers[0].type, "unknown");
   assert.equal(of("Store").barriers[0].type, "room");
+});
+
+test("repairs name the door to look at first", () => {
+  const rows = survey(g, entrance, "all", wheels);
+  const list = repairs(rows);
+  // Two rooms sit behind doors without a recorded width, one behind a detour.
+  assert.deepEqual(
+    list.map((r) => [r.issue.type, r.issue.door, r.closes.length, r.metres]),
+    [
+      ["unknown", 20, 1, 0],
+      ["unknown", 32, 1, 0],
+      ["narrow", 24, 0, 5],
+    ],
+  );
+  // Doing what the list says opens those rooms and nothing gets longer.
+  const after = survey(g, entrance, "all", {
+    ...wheels,
+    doorEdits: { 20: 0.95, 24: 0.95, 32: 0.95 },
+  });
+  assert.equal(repairs(after).length, 0);
+  after.forEach((row, i) => {
+    if (rows[i].walk != null) assert.ok(row.walk <= rows[i].walk);
+  });
+  assert.equal(
+    after.filter((r) => r.walk != null).length -
+      rows.filter((r) => r.walk != null).length,
+    2,
+  );
+  // With the lift stopped, one cause closes every upper public room.
+  const [lift] = repairs(
+    survey(g, entrance, "all", { ...wheels, outage: true }),
+  );
+  assert.equal(lift.issue.type, "lift");
+  assert.ok(lift.closes.length > 15);
+});
+test("turning space is part of the survey", () => {
+  const rows = survey(g, entrance, "all", { ...wheels, turn: 1.5 });
+  for (const row of rows.filter((r) => r.walk != null))
+    assert.ok(
+      row.walk >= survey(g, entrance, "all", wheels)[row.room - 1].walk,
+    );
 });

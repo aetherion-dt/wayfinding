@@ -1,825 +1,326 @@
 <!doctype html>
-<html lang="ko">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  />
-  <title>마지막 300m · Aetherion Wayfinding Lab</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    :root {
-      --green: #026d5b;
-      --navy: #132d3d;
-      --line: #dbe3e4;
-      --gray: #55707c;
-    }
-    body {
-      background: #f3f6f5;
-      color: var(--navy);
-      margin: 0;
-      font:
-        15px/1.5 system-ui,
-        sans-serif;
-      word-break: keep-all;
-    }
-    header {
-      background: #102636;
-      color: white;
-    }
-    header > div,
-    main {
-      width: min(1420px, 94%);
-      margin: auto;
-    }
-    .row,
-    nav,
-    header > div {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    header > div {
-      padding: 17px 0;
-    }
-    header b {
-      letter-spacing: 2px;
-      font-size: 13px;
-    }
-    header span,
-    .dark b {
-      color: #59efce;
-    }
-    a {
-      color: inherit;
-      text-decoration: none;
-      font-size: 13px;
-    }
-    header nav {
-      gap: 22px;
-      color: #d2e2e9;
-    }
-    h1 {
-      font-size: clamp(30px, 3.3vw, 45px);
-      letter-spacing: -1.8px;
-      line-height: 1.15;
-      margin: 5px 0 9px;
-    }
-    h2 {
-      font-size: 19px;
-      margin: 0;
-      letter-spacing: -0.6px;
-    }
-    small {
-      font-size: 13px;
-      color: var(--gray);
-    }
-    .tag {
-      font: 700 12px monospace;
-      letter-spacing: 1.4px;
-      color: var(--green);
-    }
-    main > .row {
-      margin: 24px 0 18px;
-    }
-    button,
-    select {
-      font: inherit;
-      color: inherit;
-      font-size: 14px;
-      background: white;
-      border: 1px solid #cbd8db;
-      padding: 9px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    button:hover,
-    .on,
-    .primary {
-      background: var(--green);
-      color: white;
-      border-color: var(--green);
-    }
-    button:disabled {
-      opacity: 0.6;
-      cursor: default;
-    }
-    section {
-      background: #fff;
-      border-radius: 16px;
-      min-width: 0;
-      box-shadow: 0 3px 16px #122b3806;
-      border: 1px solid var(--line);
-      overflow: hidden;
-    }
-    article {
-      display: grid;
-      grid-template-columns: 1.16fr 1fr;
-      gap: 16px;
-      align-items: stretch;
-    }
-    .dark {
-      background: radial-gradient(ellipse at 50% 40%, #284658, #112838 80%);
-      color: white;
-      border: 0;
-      display: flex;
-      flex-direction: column;
-    }
-    .dark small {
-      color: #b8ccd8;
-    }
-    .dark button,
-    .dark select {
-      background: #213e51;
-      border-color: #456172;
-    }
-    .dark button:hover {
-      background: #305b71;
-    }
-    .dark > .row,
-    .controls {
-      margin: 16px 20px;
-    }
-    #plan {
-      display: block;
-      width: 100%;
-      height: clamp(390px, 34vw, 495px);
-      flex: 1;
-    }
-    .controls {
-      margin-top: 0;
-    }
-    #scrub {
-      accent-color: #55edc9;
-      width: 100%;
-      margin: 10px 0;
-      cursor: pointer;
-    }
-    .controls .row {
-      gap: 6px;
-    }
-    .controls button {
-      padding: 7px 11px;
-    }
-    .clock {
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-    .panel {
-      padding: 19px 21px;
-      display: flex;
-      flex-direction: column;
-      gap: 15px;
-    }
-    #inputs {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-    label {
-      display: block;
-      font-size: 13px;
-      color: var(--gray);
-    }
-    label select {
-      display: block;
-      width: 100%;
-      margin-top: 4px;
-      color: var(--navy);
-    }
-    #sliders {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 16px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--line);
-    }
-    label strong {
-      display: block;
-      color: var(--navy);
-      font-size: 21px;
-      letter-spacing: -0.5px;
-    }
-    input[type="range"] {
-      width: 100%;
-      margin: 6px 0 0;
-      accent-color: var(--green);
-      cursor: pointer;
-    }
-    #policies {
-      display: grid;
-      gap: 8px;
-    }
-    #policies button {
-      text-align: left;
-      display: block;
-      padding: 10px 14px;
-      border: 1px solid var(--line);
-      border-radius: 11px;
-      background: #fff;
-      color: var(--navy);
-    }
-    #policies button[aria-pressed="true"] {
-      background: #e8f8f2;
-      border-color: #00846f;
-      box-shadow: inset 3px 0 #00846f;
-    }
-    #policies button:hover {
-      border-color: #00846f;
-    }
-    #policies strong {
-      font-size: 21px;
-      letter-spacing: -0.6px;
-    }
-    .bar {
-      display: flex;
-      height: 8px;
-      overflow: hidden;
-      gap: 0;
-      border-radius: 5px;
-      background: #edf0f1;
-      margin: 6px 0;
-    }
-    .bar i {
-      display: block;
-    }
-    .key {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      font-size: 12px;
-      color: #435d68;
-    }
-    .key i {
-      display: inline-block;
-      width: 9px;
-      height: 9px;
-      border-radius: 3px;
-      margin-right: 4px;
-    }
-    #pair {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
-      margin-top: 9px;
-    }
-    #pair div {
-      background: white;
-      border-radius: 6px;
-      padding: 7px 9px;
-    }
-    #pair b {
-      display: block;
-      font-variant-numeric: tabular-nums;
-    }
-    #pair small {
-      font-size: 12px;
-    }
-    #exception {
-      padding: 4px 8px;
-      font-size: 12px;
-    }
-    #note {
-      background: #eff4f5;
-      border-radius: 10px;
-      padding: 11px 14px;
-      font-size: 14px;
-      line-height: 1.6;
-    }
-    #compare {
-      margin: 16px 0;
-      padding: 19px 21px;
-    }
-    table {
-      font-size: 14px;
-      width: 100%;
-      border-collapse: collapse;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-    th,
-    td {
-      padding: 10px 5px;
-      border-bottom: 1px solid var(--line);
-    }
-    th {
-      color: var(--gray);
-      font-size: 13px;
-      font-weight: 500;
-    }
-    th:first-child,
-    td:first-child {
-      text-align: left;
-    }
-    tr.sel {
-      background: #eff9f6;
-      font-weight: 650;
-    }
-    #timeline {
-      display: flex;
-      gap: 4px;
-      margin: 12px 0;
-    }
-    #timeline button {
-      text-align: left;
-      font-size: 12px;
-      padding: 8px;
-      background: #203f51;
-      color: #d8e9f2;
-      border: 1px solid #355369;
-      flex: 1;
-    }
-    #timeline button.active {
-      background: #ffca68;
-      color: #1a3040;
-      border-color: #ffca68;
-    }
-    #timeline strong {
-      display: block;
-      font-size: 15px;
-    }
-    #cases {
-      font-size: 13px;
-    }
-    #result {
-      border: 1px solid #6db4ad;
-      padding: 4px 9px;
-      border-radius: 7px;
-      color: #88f5d9;
-      font-size: 13px;
-    }
-    #result.bad {
-      color: #ffca88;
-      border-color: #986d49;
-    }
-    footer {
-      padding: 0 0 32px;
-      color: var(--gray);
-      line-height: 1.7;
-      font-size: 14px;
-    }
-    summary {
-      cursor: pointer;
-      font-weight: 650;
-    }
-    @media (max-width: 1000px) {
-      article {
-        grid-template-columns: 1fr;
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Find a room · Wayfinding Lab</title>
+    <meta
+      name="description"
+      content="Routes between rooms from a building file, on foot or on wheels, with the door that stands in the way when there is none."
+    />
+    <link rel="stylesheet" href="lab.css" />
+    <script type="module" src="find.js"></script>
+    <style>
+      .find {
+        display: grid;
+        grid-template:
+          "ask map" auto "answer map" auto "file map" 1fr / minmax(300px, 372px)
+          minmax(0, 1fr);
+        gap: 14px;
       }
-      #plan {
-        height: clamp(248px, 71vw, 480px);
-        flex: auto;
+      #ask {
+        grid-area: ask;
       }
-      header nav {
-        gap: 12px;
+      #map {
+        grid-area: map;
+        position: sticky;
+        top: 12px;
+        align-self: start;
       }
-      .panel {
-        gap: 13px;
+      .options {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
       }
-    }
-    @media (max-width: 620px) {
-      body {
-        font-size: 14px;
+      #answer {
+        grid-area: answer;
       }
-      main {
-        width: 95%;
+      #file {
+        grid-area: file;
+        align-self: start;
       }
-      header > div {
-        padding: 12px 0;
+      .trip {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 40px;
+        gap: 8px;
+        align-items: end;
       }
-      main > .row {
-        margin: 16px 0;
+      .trip #swap {
+        grid-area: 1 / 2 / 3 / 3;
+        align-self: center;
+        height: 72px;
+        padding: 0;
       }
-      #compare,
-      .panel {
-        padding: 14px 12px;
-      }
-      .controls,
-      .dark > .row {
-        margin: 12px;
-      }
-      .controls {
-        margin-top: 0;
-      }
-      #timeline {
-        gap: 3px;
-      }
-      #timeline button {
+      #who button {
+        display: grid;
+        flex-basis: 0;
         padding: 5px 4px;
-        font-size: 11px;
+        line-height: 1.3;
       }
-      #timeline strong {
-        font-size: 13px;
+      #who b {
+        font-size: 14px;
+        font-weight: 600;
       }
-      #sliders {
-        gap: 7px;
+      #who [aria-pressed="true"] b {
+        color: var(--blue);
       }
-      label strong {
-        font-size: 17px;
+      #who .none b,
+      #who .none[aria-pressed="true"] b {
+        color: var(--bad);
       }
-      #policies button {
-        padding: 9px;
+      #shut {
+        flex: 1 1 150px;
+        min-width: 0;
       }
-      small,
-      select,
-      button {
-        font-size: 12px;
+      #walk {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) 44px;
+        gap: 8px;
+        align-items: center;
+        min-height: 60px;
+        padding: 8px;
       }
-      th,
-      td {
-        font-size: 12px;
-        padding: 8px 3px;
+      #walk button {
+        height: 44px;
+        padding: 0;
       }
-      #cases {
-        max-width: 135px;
+      #walk div {
+        min-width: 0;
+        text-align: center;
+        line-height: 1.35;
       }
-      select {
-        padding: 8px 5px;
+      #walk strong,
+      #walk small {
+        display: block;
       }
-      #inputs {
-        gap: 6px;
+      #walk small {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
       }
-      header b {
-        letter-spacing: 1px;
+      #steps {
+        display: grid;
+        margin: 0;
+        padding: 0;
+        list-style: none;
       }
-      .controls .row {
-        gap: 5px;
+      #steps li + li {
+        border-top: 1px solid var(--line);
       }
-      nav {
-        gap: 5px;
+      #steps button {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr);
+        gap: 0 8px;
+        width: 100%;
+        min-height: 48px;
+        padding: 7px 6px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        text-align: left;
       }
-      h2 {
-        font-size: 17px;
+      #steps button:hover,
+      #steps [aria-current] {
+        background: color-mix(in srgb, var(--warm) 13%, transparent);
       }
-    }
-    #exits {
-      padding: 20px;
-      margin-bottom: 18px;
-    }
-    #exitInputs {
-      display: grid;
-      gap: 10px;
-      grid-template-columns: repeat(5, 1fr);
-      margin: 16px 0;
-    }
-    #exitGrid {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 20px;
-      align-items: center;
-    }
-    #queueChart {
-      width: 100%;
-      display: block;
-    }
-    #returnCase,
-    #qRead {
-      color: #205262;
-      font-size: 14px;
-      margin-top: 8px;
-    }
-    #routeSource {
-      padding: 10px 14px;
-      margin: 12px 0;
-      border-left: 4px solid #0c7968;
-      background: #e2eee9;
-      border-radius: 6px;
-      font-size: 14px;
-    }
-    #routeSource a {
-      text-decoration: underline;
-    }
-    .liftChoice {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .liftChoice select {
-      width: auto;
-      max-width: 100%;
-    }
-    @media (max-width: 1000px) {
-      #exitInputs {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+      #steps .icon {
+        grid-row: 1 / 3;
+        place-self: center;
       }
-      #exitGrid {
-        grid-template-columns: minmax(0, 1fr);
+      #steps strong {
+        font-size: 15px;
       }
-      #exits {
-        padding: 13px 10px;
+      #steps small {
+        font-weight: 500;
       }
-      #exitInputs select {
-        font-size: 13px;
+      #why p + p {
+        margin-top: 6px;
       }
-      #returnCase,
-      #qRead {
-        font-size: 13px;
+      #why button {
+        margin-top: 8px;
       }
-    }
-  </style>
-  <header>
-    <div>
-      <b><span>◢</span> AETHERION　 /　 WAYFINDING</b>
-      <nav>
-        <a href="/building">IFC 다층 경로 ↗</a
-        ><a href="/studio">3D 스튜디오 ↗</a><a href="/grid">표지 실험 ↗</a>
-      </nav>
-    </div>
-  </header>
-  <main>
-    <div class="row">
-      <div>
-        <div class="tag">ARRIVAL LAB　 /　 합성 실험</div>
-        <h1>마지막 300m</h1>
-        <small id="subtitle"
-          >지하 주차면부터 8층 회의실까지, 어디에서 시간이 더 걸릴까요?</small
-        >
-      </div>
-      <nav>
-        <a
-          class="primary"
-          style="padding: 10px; border-radius: 8px"
-          href="/building"
-          >IFC 경로 선택 ↗</a
-        ><a href="#exits">출차 정체 ↓</a><button id="reset">초기화</button
-        ><button id="save" class="primary">비교 결과 JSON ↓</button>
-      </nav>
-    </div>
-    <div id="routeSource" hidden></div>
-    <article>
-      <section class="dark">
-        <div class="row">
-          <div><b id="current"></b>　<small id="person"></small></div>
-          <span id="result"></span>
-        </div>
-        <svg
-          viewBox="0 0 760 580"
-          id="plan"
-          role="img"
-          aria-label="지하 2층 주차장과 1층 접수, 8층 회의실을 연결한 개념도"
-        ></svg>
-        <div class="controls">
-          <div class="row">
-            <span id="event"></span><span class="clock" id="elapsed"></span>
-          </div>
-          <input
-            id="scrub"
-            type="range"
-            min="0"
-            max="1000"
-            value="0"
-            aria-label="방문자 이동 시간"
-          />
-          <div class="row">
-            <button id="play">▶ 재생</button>
-            <nav>
-              <button id="prev" aria-label="이전 방문자">‹</button
-              ><select id="cases" aria-label="방문 결과 선택">
-                <option value="all">전체 사례</option>
-                <option value="ontime">정시 도착</option>
-                <option value="late">지각</option>
-                <option value="denied">권한 거절</option>
-                <option value="timeout">승인 만료</option></select
-              ><button id="next" aria-label="다음 방문자">›</button>
-            </nav>
-            <small id="length"></small>
-          </div>
-          <div id="timeline"></div>
-          <small
-            >모의 동선 · 구간별 시간 선택 가능 · 도면은 축척과
-            무관합니다.</small
-          >
-        </div>
-      </section>
-      <section class="panel">
-        <div class="row">
-          <h2>방문 조건</h2>
-          <small>같은 가상 방문자 240명</small>
-        </div>
-        <div id="inputs">
-          <label
-            >주차 위치<select id="distance">
-              <option value="60">A 구역 · 총 240m</option>
-              <option value="120">B 구역 · 총 300m</option>
-              <option value="160">C 구역 · 총 340m</option>
-            </select></label
-          >
-          <label
-            >방문 권한<select id="access">
-              <option value="mixed">혼합 · 승인 / 확인 / 거절</option>
-              <option value="approved">전원 사전 승인</option>
-              <option value="host">전원 담당자 확인</option>
-              <option value="denied">전원 권한 거절</option>
-            </select></label
-          >
-        </div>
-        <label class="liftChoice"
-          >승강기 점유 모형<select id="units">
-            <option value="1">일반 · 1칸</option>
-            <option value="2">휠체어 · 2칸</option>
-            <option value="3">휠체어 + 동반 · 3칸</option>
-          </select></label
-        >
-        <small id="mobilityNote"
-          >240팀 모두 같은 점유 조건입니다. IFC 화면에서 무단차 경로와 승강기
-          중단을 확인할 수 있습니다.</small
-        >
-        <div id="sliders">
-          <label
-            >평균 유입<strong id="rateText"></strong
-            ><input type="range" min="1" max="12" step="1" id="rate"
-          /></label>
-          <label
-            >보행 기준 속도<strong id="paceText"></strong
-            ><input type="range" min=".6" max="1.8" step=".1" id="pace"
-          /></label>
-          <label
-            >정시 도착 기준<strong id="deadlineText"></strong
-            ><input type="range" min="5" max="25" id="deadline"
-          /></label>
-        </div>
-        <div class="row">
-          <h2>정책별 정시 도착률</h2>
-          <small>정책을 눌러 동선 비교</small>
-        </div>
-        <div id="policies"></div>
-        <div class="key">
-          <span><i style="background: #008370"></i>정시</span
-          ><span><i style="background: #e6a33d"></i>지각</span
-          ><span><i style="background: #c6635b"></i>거절</span
-          ><span><i style="background: #8399ad"></i>승인 만료</span>
-        </div>
-        <div id="note">
-          <div id="delta" aria-live="polite"></div>
-          <div id="pair"></div>
-          <div class="row" style="margin-top: 8px">
-            <small id="matched"></small
-            ><button id="exception">교차 운행 지연 사례 ↗</button>
-          </div>
-        </div>
-      </section>
-    </article>
-    <section id="calibration">
-      <strong>합성 집계로 보정</strong>
-      <p>
-        개별 기록 없이 보행 속도와 창구 처리 시간을 바꿉니다. 합성 JSON만
-        사용하세요.
+      @media (max-width: 900px) {
+        .find {
+          grid-template: "ask" "map" "answer" "file" / minmax(0, 1fr);
+          gap: 10px;
+        }
+        #map {
+          position: static;
+        }
+        #ask {
+          gap: 8px;
+        }
+        .trip {
+          grid-column: 1 / -1;
+          grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+        }
+        .trip #swap {
+          grid-area: 1 / 2;
+          align-self: end;
+          height: 40px;
+        }
+        .stage {
+          height: 500px;
+        }
+      }
+      @media (min-width: 640px) and (max-width: 900px) {
+        #ask {
+          grid-template-columns: 1fr 1fr;
+          align-items: center;
+        }
+        #closed {
+          grid-column: 1 / -1;
+        }
+      }
+      @media (max-width: 480px) {
+        .lead {
+          margin-bottom: 10px;
+        }
+        .trip {
+          gap: 4px;
+        }
+        .stage {
+          height: 352px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="mast"></header>
+    <main>
+      <h1 data-ko="건물 안 길찾기" data-ja="建物の中の経路を探す">
+        Find the way inside a building
+      </h1>
+      <p
+        class="lead"
+        data-ko="길이 없으면 막고 있는 문과 이유를 알려 줍니다."
+        data-ja="通れないときは、妨げている扉と理由を示します。"
+      >
+        If there is no way, you see which door stops you.
       </p>
-      <button id="sampleStats">예제 적용</button>
-      <button id="clearStats">보정 해제</button>
-      <input
-        type="file"
-        id="stats"
-        accept=".json"
-        aria-label="합성 집계 JSON"
-        style="max-width: 100%"
-      />
-      <p id="statsNote" role="status"></p>
-    </section>
-    <section id="compare">
-      <div class="row">
-        <h2>도착 시간과 실패 원인</h2>
-        <small>도착자 기준 시간 · 분:초</small>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>정책</th>
-            <th>중앙값</th>
-            <th>90백분위<br />시간</th>
-            <th>승강기<br />평균 대기</th>
-            <th>지각</th>
-            <th>거절</th>
-            <th>승인<br />만료</th>
-          </tr>
-        </thead>
-        <tbody id="data"></tbody>
-      </table>
-      <p>
-        <small
-          >정시율은 전체 240명 중 기준 시간 안에 회의실에 도착한 비율입니다.
-          지각은 도착했지만 시간을 넘긴 경우입니다. 거절과 승인 만료는 로비에서
-          종료합니다.</small
+      <div class="find">
+        <section
+          id="ask"
+          class="card stack"
+          data-label="조건|What to look for|条件"
         >
-      </p>
-    </section>
-    <section id="exits">
-      <div class="row">
-        <div>
-          <div class="tag">RETURN　 /　 출차 정체</div>
-          <h2>회의가 끝나면 몇 대가 밀릴까요?</h2>
-        </div>
-        <small id="exitTitle"></small>
-      </div>
-      <div id="exitInputs">
-        <label
-          >공통 종료 시각<select id="meeting">
-            <option value="30">시작 30분 후</option>
-            <option value="60">시작 60분 후</option>
-            <option value="90">시작 90분 후</option>
-          </select></label
-        >
-        <label
-          >종료 분산<select id="spread">
-            <option value="0">동시 종료</option>
-            <option value="8">8분간</option>
-            <option value="30">30분간</option>
-            <option value="60">60분간</option>
-          </select></label
-        >
-        <label
-          >운영 차로<select id="lanes">
-            <option value="1">1차로</option>
-            <option value="2">2차로</option>
-            <option value="3">3차로</option>
-          </select></label
-        >
-        <label
-          >대당 처리 시간<select id="service">
-            <option value="5">5초 · 사전 정산</option>
-            <option value="16">16초 · 현장</option>
-            <option value="30">30초 · 지연</option>
-          </select></label
-        >
-        <label
-          >램프 대기 용량<select id="ramp">
-            <option value="6">6대</option>
-            <option value="12">12대</option>
-            <option value="24">24대</option>
-            <option value="48">48대</option>
-          </select></label
-        >
-      </div>
-      <div id="exitGrid">
-        <div>
-          <div class="key">
-            <span><i style="background: #0a7666"></i>현재</span
-            ><span><i style="background: #3469b2"></i>1차로 추가</span
-            ><span><i style="background: #b45428"></i>램프 용량</span>
+          <div class="trip">
+            <label class="field"
+              ><span data-ko="출발" data-ja="出発">From</span
+              ><select id="from"></select
+            ></label>
+            <button
+              id="swap"
+              type="button"
+              data-label="출발과 도착 바꾸기|Swap start and destination|出発と到着を入れ替える"
+              data-icon="swap"
+            ></button>
+            <label class="field"
+              ><span data-ko="도착" data-ja="到着">To</span
+              ><select id="to"></select
+            ></label>
           </div>
-          <svg
-            viewBox="0 0 905 266"
-            id="queueChart"
-            role="img"
-            aria-label="방문 시작 이후 시간별 출차 대기 차량 수"
-          ></svg>
-          <input
-            type="range"
-            id="probe"
-            min="0"
-            max="1000"
-            step="any"
-            aria-label="출차 시점 탐색"
-          />
-          <div id="qRead"></div>
-        </div>
-        <div>
-          <table>
-            <thead>
-              <tr>
-                <th>운영</th>
-                <th>최대 대기</th>
-                <th>출차 P90</th>
-                <th>초과 횟수</th>
-                <th>초과 시간</th>
-              </tr>
-            </thead>
-            <tbody id="queues"></tbody>
-          </table>
-          <div id="returnCase"></div>
-          <p>
-            <small
-              >방문팀당 차량 한 대입니다. 지각자는 도착과 종료 중 늦은 시각에,
-              거절·만료자는 접수 종료 직후에 복귀합니다. 출차 P90은 주차면 복귀
-              후 대기와 정산에 걸리는 90백분위 시간입니다. 시간은
-              분:초입니다.</small
+          <div
+            id="who"
+            class="choices"
+            role="group"
+            data-label="누가 가나요|Who is going|だれが行くか"
+          ></div>
+          <div class="options">
+            <label class="check"
+              ><input id="outage" type="checkbox" /><span
+                data-ko="승강기 멈춤"
+                data-ja="エレベーター停止"
+                >Lift out of service</span
+              ></label
             >
-          </p>
-        </div>
+            <select
+              id="shut"
+              data-label="문 닫기|Close a door|扉を閉める"
+            ></select>
+          </div>
+          <div id="closed" class="row" hidden></div>
+        </section>
+        <section id="map" class="stack">
+          <div id="stage"></div>
+          <div id="walk" class="card">
+            <button
+              id="back"
+              type="button"
+              data-label="이전 안내|Previous step|前の案内"
+              data-icon="prev"
+            ></button>
+            <div aria-live="polite">
+              <strong id="now"></strong><small id="where"></small>
+            </div>
+            <button
+              id="next"
+              type="button"
+              data-label="다음 안내|Next step|次の案内"
+              data-icon="next"
+            ></button>
+          </div>
+          <div id="legend" class="legend"></div>
+        </section>
+        <section
+          id="answer"
+          class="card stack"
+          data-label="길 안내|Directions|経路案内"
+        >
+          <div>
+            <div id="total" class="big"></div>
+            <small id="facts"></small>
+          </div>
+          <div id="why" class="message" role="status" hidden></div>
+          <ol id="steps"></ol>
+        </section>
+        <section id="file" class="card stack">
+          <div>
+            <strong id="building"></strong>
+            <small id="buildingNote" style="display: block"></small>
+          </div>
+          <div class="row">
+            <button
+              id="open"
+              type="button"
+              data-ko="내 IFC 파일 열기"
+              data-ja="自分のIFCを開く"
+            >
+              Open my IFC file
+            </button>
+            <button
+              id="sample"
+              type="button"
+              hidden
+              data-ko="예시로 돌아가기"
+              data-ja="サンプルに戻る"
+            >
+              Back to the sample
+            </button>
+            <input id="pick" type="file" accept=".ifc" hidden />
+          </div>
+          <div id="fileMessage" class="message bad" role="alert" hidden></div>
+        </section>
       </div>
-    </section>
-    <footer>
-      <details>
-        <summary>실험 가정과 한계 보기</summary>
-        <p>
-          가상의 출근 시간대에 빈 대기열에서 시작합니다. 주차장 승강기는
-          60초마다 8명, 업무층 승강기는 90초마다 12명 또는 45초마다 6명을
-          태웁니다. 접수 창구는 3곳입니다. 승인자의 QR 확인은 8초, 담당자 응답
-          제한은 180초입니다. 혼합 조건은 사전 승인 70%, 담당자 확인 24%, 거절
-          6% 확률로 추출합니다.
+      <footer>
+        <p
+          data-ko="예시 건물은 이 저장소에서 만든 합성 3층 사무실입니다. 거리는 도면 위 1 m 격자를 따라 계산한 값이며 실측값이 아닙니다. 접근성 적합 판정이나 대피 안내로 쓸 수 없습니다."
+          data-ja="サンプルは、このリポジトリで作成した合成の3階建てオフィスです。距離は図面上の1 mグリッドに沿った計算値で、実測値ではありません。バリアフリー適合の判定や避難案内には使えません。"
+        >
+          The sample is a synthetic three-floor office made for this project.
+          Distances follow a 1 m grid over the plan; nothing was measured on
+          site. This is not an accessibility certificate or an evacuation plan.
         </p>
-        <p>
-          현장 측정값이 아닙니다. IFC 수평 거리와 층고만 사용하며 로비 접수,
-          승강기 속도, 탑승 점유와 출차 조건은 가정입니다. 접근성 인증이나 실제
-          교통 예측에 사용할 수 없습니다.
+        <p
+          data-ko="휠체어는 유효 폭 0.90 m와 단차 없는 길을 기준으로 합니다. 내 파일은 이 브라우저 안에서만 읽고 어디에도 보내지 않습니다."
+          data-ja="車いすは有効幅0.90 mと段差のない経路を条件とします。開いたファイルはこのブラウザー内だけで読み取り、どこにも送信しません。"
+        >
+          Wheelchair means 0.90 m clear width and no steps. A file you open is
+          read inside this browser and sent nowhere.
         </p>
-      </details>
-    </footer>
-  </main>
-  <script type="module" src="/arrival.js"></script>
+      </footer>
+    </main>
+  </body>
 </html>
