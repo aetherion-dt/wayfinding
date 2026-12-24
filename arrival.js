@@ -913,7 +913,12 @@ cfg = { ...defaults };
 options();
 tabs();
 reset();
-new ResizeObserver(() => resize()).observe(document.body);
+let seen = 0;
+new ResizeObserver(([entry]) => {
+  const width = Math.round(entry.contentRect.width);
+  if (width !== seen) requestAnimationFrame(resize);
+  seen = width;
+}).observe(document.body);
 onLang(() => {
   options();
   tabs();
