@@ -84,7 +84,7 @@ test("paired cohort, exact event accounting, no overlaps and capacity limits", (
               board.get(k) <= (e.from === 1 ? 8 : m.id === "split" ? 6 : 12),
             );
           }
-          if (e.key === "check" && e.label === "방문 권한 확인")
+          if (e.key === "check")
             desk.push([v.time + e.start, 1], [v.time + e.end, -1]);
           at = e.to;
           time = e.end;

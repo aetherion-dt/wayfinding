@@ -1,21 +1,7 @@
 // Times are seconds since the synthetic morning began. No observed visitors.
-export const policies = [
-  {
-    id: "desk",
-    title: "현장 접수",
-    detail: "전원 창구 확인 · 승강기 동시 출발",
-  },
-  {
-    id: "pass",
-    title: "사전 등록",
-    detail: "승인자 QR 확인 · 승강기 동시 출발",
-  },
-  {
-    id: "split",
-    title: "등록 + 교차 운행",
-    detail: "승인자 QR 확인 · 승강기 45초 간격",
-  },
-];
+// desk: everyone checks in at a counter. pass: approved visitors scan a code.
+// split: as pass, and the two cars of the second lift leave in turns.
+export const policies = ["desk", "pass", "split"];
 export const defaults = {
   seed: 300,
   count: 240,
@@ -74,13 +60,14 @@ export function dispatch(ready, seats, period, phase) {
 // A building import replaces all walks and transfers, not just the first distance.
 export function legsFor(cfg) {
   if (cfg.trip) return cfg.trip.legs;
+  // Parking on floor -2, reception on 1, the meeting room on 8.
   return [
-    { kind: "walk", metres: cfg.distance, before: true, label: "주차면 → A홀" },
-    { kind: "lift", ride: 18, before: true, label: "A 승강기 · B2 → 1F" },
-    { kind: "walk", metres: 32, before: true, label: "로비 → 접수" },
-    { kind: "walk", metres: 32, before: false, label: "게이트 → B홀" },
-    { kind: "lift", ride: 35, before: false, label: "B 승강기 · 1F → 8F" },
-    { kind: "walk", metres: 116, before: false, label: "8층 → 회의실" },
+    { kind: "walk", metres: cfg.distance, before: true, from: -2, to: -2 },
+    { kind: "lift", ride: 18, before: true, from: -2, to: 1 },
+    { kind: "walk", metres: 32, before: true, from: 1, to: 1 },
+    { kind: "walk", metres: 32, before: false, from: 1, to: 1 },
+    { kind: "lift", ride: 35, before: false, from: 1, to: 8 },
+    { kind: "walk", metres: 116, before: false, from: 8, to: 8 },
   ];
 }
 export function legSeconds(leg, speed) {
@@ -103,11 +90,12 @@ export function board(group, leg, policy, cfg) {
 
 export function run(people, policy, cfg) {
   const cases = people.map((p) => ({ ...p, t: p.time, events: [] }));
-  function add(v, key, label, duration, from, to = from) {
+  // from and to count the ends of the legs, so 0 is the start of the trip.
+  function add(v, key, duration, from, to = from) {
     if (duration < -1e-7) throw Error("Invalid time order");
     const start = v.t - v.time;
     v.t += Math.max(0, duration);
-    v.events.push({ key, label, start, end: v.t - v.time, from, to });
+    v.events.push({ key, start, end: v.t - v.time, from, to });
   }
   function finish(v, outcome) {
     v.elapsed = v.t - v.time;
@@ -120,27 +108,12 @@ export function run(people, policy, cfg) {
   const gate = legs.filter((l) => l.before).length;
   function advance(group, i) {
     const leg = legs[i];
-    const name =
-      leg.label ??
-      "L" +
-        leg.from +
-        (leg.kind === "walk"
-          ? " · " + leg.metres + " m"
-          : " → L" + leg.to + (leg.kind === "lift" ? " 승강기" : " 계단"));
     if (leg.kind === "lift") board(group, leg, policy, cfg);
     for (const v of group) {
-      if (leg.kind === "lift")
-        add(
-          v,
-          "liftWait",
-          leg.before ? "A 승강기 대기" : "B 승강기 대기",
-          v.departure - v.t,
-          i,
-        );
+      if (leg.kind === "lift") add(v, "liftWait", v.departure - v.t, i);
       add(
         v,
         leg.kind === "lift" ? "ride" : leg.kind,
-        name,
         legSeconds(leg, v.speed),
         i,
         i + 1,
@@ -151,19 +124,18 @@ export function run(people, policy, cfg) {
   const desks = [0, 0, 0],
     admitted = [];
   for (const v of [...cases].sort((a, b) => a.t - b.t || a.id - b.id)) {
-    if (policy !== "desk" && v.access === "approved")
-      add(v, "check", "사전 승인 QR 확인", 8, gate);
+    if (policy !== "desk" && v.access === "approved") add(v, "pass", 8, gate);
     else {
       const i = desks.indexOf(Math.min(...desks));
-      add(v, "deskWait", "접수 창구 대기", Math.max(0, desks[i] - v.t), gate);
-      add(v, "check", "방문 권한 확인", v.check, gate);
+      add(v, "deskWait", Math.max(0, desks[i] - v.t), gate);
+      add(v, "check", v.check, gate);
       desks[i] = v.t;
       if (v.access === "denied") {
         finish(v, "denied");
         continue;
       }
       if (v.access === "host") {
-        add(v, "reply", "담당자 승인 대기", Math.min(v.reply, 180), gate);
+        add(v, "reply", Math.min(v.reply, 180), gate);
         if (v.reply > 180) {
           finish(v, "timeout");
           continue;
@@ -201,8 +173,8 @@ export function summarize(rows) {
 export function compare(settings = {}) {
   const cfg = { ...defaults, ...settings },
     people = cohort(cfg);
-  return policies.map((p) => {
-    const rows = run(people, p.id, cfg);
-    return { ...p, rows, summary: summarize(rows) };
+  return policies.map((id) => {
+    const rows = run(people, id, cfg);
+    return { id, rows, summary: summarize(rows) };
   });
 }
