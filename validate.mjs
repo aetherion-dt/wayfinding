@@ -1,7 +1,7 @@
 import validator from "gltf-validator";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const bytes = readFileSync("output/wayfinding.glb");
+const bytes = readFileSync("output/signs.glb");
 const report = await validator.validateBytes(bytes);
 const doc = JSON.parse(
   bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString(),

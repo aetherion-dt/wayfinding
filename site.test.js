@@ -73,3 +73,12 @@ test("the build holds the listed files and the licences, nothing else", () => {
   ])
     assert(notices.includes(words), words);
 });
+test("links and pictures in the documents lead somewhere", () => {
+  const docs = ["README.md", ...readdirSync("docs").map((f) => "docs/" + f)];
+  for (const name of docs.filter((f) => f.endsWith(".md")))
+    for (const [, link] of text(name).matchAll(/\]\((?!https?:)([^)#]+)/g))
+      assert(
+        existsSync(new URL(link, new URL(name, import.meta.url))),
+        `${name}: ${link}`,
+      );
+});
