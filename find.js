@@ -18,6 +18,7 @@ import {
   stepIcon,
   stepPlace,
   stepText,
+  walksOn,
 } from "./wording.js";
 
 const movers = {
@@ -71,6 +72,11 @@ function update() {
   );
   found = all[who];
   legs = found.result ? directions(g, found.result) : [];
+  // The old step or floor may have nothing of the new way on it.
+  const way = found.result ?? found.relaxed,
+    floor = view.floor();
+  if (step >= 0 || (floor != null && !walksOn(g, way, floor)))
+    view.show(g.levels.length > 1 ? null : 0);
   step = -1;
   $("who").replaceChildren(
     ...Object.entries(movers).map(([key, m]) => {

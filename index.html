@@ -170,9 +170,6 @@
           grid-template-columns: 1fr 1fr;
           align-items: center;
         }
-        #closed {
-          grid-column: 1 / -1;
-        }
       }
       @media (max-width: 480px) {
         .lead {
@@ -241,7 +238,6 @@
               data-label="문 닫기|Close a door|扉を閉める"
             ></select>
           </div>
-          <div id="closed" class="row" hidden></div>
         </section>
         <section id="map" class="stack">
           <div id="stage"></div>
@@ -269,6 +265,7 @@
           class="card stack"
           data-label="길 안내|Directions|経路案内"
         >
+          <div id="closed" class="row" hidden></div>
           <div>
             <div id="total" class="big"></div>
             <small id="facts"></small>

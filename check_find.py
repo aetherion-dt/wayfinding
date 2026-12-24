@@ -38,6 +38,18 @@ with visit() as v:
     assert read("#total") == "29 m"
     page.click("#swap")
     assert read("#total") == "29 m"
+    # Another room after the last step: the drawing leaves the old floor.
+    page.click("#swap")
+    for _ in range(7):
+        page.click("#next")
+    floors = page.locator("#stage [aria-pressed=true]")
+    assert floors.inner_text() == "3층"
+    page.select_option("#to", label="101 회의실")
+    assert floors.inner_text() == "전체"
+    # The same when the floor was chosen by hand.
+    page.locator("#stage").get_by_role("button", name="3층").click()
+    page.select_option("#to", label="111 로비")
+    assert floors.inner_text() == "전체"
 
     # Tapping the drawing offers the same choices.
     page.locator("#stage canvas").scroll_into_view_if_needed()
@@ -71,4 +83,9 @@ with visit(width=390, height=844, lang="en", has_touch=True, is_mobile=True) as 
         v.fits()
     page.click("#theme")
     v.fits()
+    # Closing a door does not push the drawing away.
+    top = page.locator("#stage").bounding_box()["y"]
+    page.select_option("#shut", "24")
+    assert page.is_visible("#closed button")
+    assert page.locator("#stage").bounding_box()["y"] == top
 print("Entry page: route, reasons, address, own file, three languages, five widths OK")

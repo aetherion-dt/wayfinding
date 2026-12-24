@@ -44,6 +44,9 @@ export const list = (items) => items.join(T(", ", ", ", "、"));
 
 export const roomOf = (g, index) => g.meta.spaces[index - 1];
 export const doorOf = (g, index) => g.meta.doors[index - 1];
+// Whether a drawing of one floor shows any of the way; passing in a lift is not.
+export const walksOn = (g, way, f) =>
+  !!way?.steps.some((e) => e.kind === "walk" && g.nodes[e.from].f === f);
 /* A door is known by the rooms on both sides; D numbers match the drawing. */
 export function doorPlace(g, door) {
   return door.adjacent
