@@ -167,6 +167,18 @@ export function section(svg, legs, names) {
       });
       g.append(node("path", { d: things[shape] }));
       parts.push(g);
+      // On a low floor there is no room above the picture: the name of the first
+      // and the last place would run into the floor number or the totals.
+      if (band < 114 && i !== gate) {
+        const side = i ? -1 : 1;
+        parts.push(
+          text(px + side * 26, ground(i) - 22, label, {
+            "text-anchor": i ? "end" : "start",
+            fill: "var(--ink)",
+          }),
+        );
+        continue;
+      }
       // The name leans away from the line that forms beside the desk.
       const half = wideAs(label) / 2 + 2,
         lean = i === gate ? -behind[i] * (half - 12) : 0;
