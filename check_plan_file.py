@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+from playwright.sync_api import expect
+
 from pages import OUTPUT, apart, visit
 
 PLAN = json.loads(Path("clinic.json").read_text())
@@ -58,4 +60,53 @@ for size in ({}, dict(width=390, height=844, has_touch=True, is_mobile=True)):
             page.wait_for_selector("#fileMessage:visible")
             assert text in read("#fileMessage"), read("#fileMessage")
             assert "Your plan" in read("#building")
-print("Plan file: same rooms, reasons, step by step, robots apart, faults named OK")
+with visit(lang="en") as v:
+    page, read = v.page, v.page.inner_text
+    follow = lambda name: page.click(f'nav a[href^="{name}"]')
+    plan = lambda name: expect(page.locator("#building")).to_contain_text(name)
+    source = lambda name: expect(page.locator("#source")).to_have_value(name)
+    # The address cannot hold a file. It drops what was set on the sample, and
+    # the page says where the plan is.
+    v.open("index.html", "?from=112&to=301&who=wheels&closed=24")
+    page.set_input_files("#pick", file(PLAN))
+    plan("Your plan")
+    assert "?" not in page.url, page.url
+    assert "this tab" in read("#kept") and "link opens the sample" in read("#kept")
+    page.reload()
+    plan("Your plan")
+    page.click("#sample")
+    plan("Sample")
+    assert not page.is_visible("#kept") and "from=112" in page.url
+    # Back to an address about the sample shows the sample, and the plan is
+    # still there afterwards.
+    v.open("building.html")
+    page.select_option("#width", "1.2")
+    page.wait_for_url("**plan=office**")
+    follow("index.html")
+    plan("Sample")
+    page.set_input_files("#pick", file(PLAN))
+    plan("Your plan")
+    page.go_back()
+    source("office")
+    assert page.input_value("#width") == "1.2"
+    follow("index.html")
+    plan("Your plan")
+    follow("robots.html")
+    plan("Your plan")
+    assert "this tab" in read("#building")
+    # The finer grid of a drawn plan does not stay for the next one.
+    follow("building.html")
+    source("own")
+    assert "this tab" in read("#kept") and page.input_value("#grid") == "0.5"
+    page.select_option("#source", "office")
+    expect(page.locator("#kept")).to_be_hidden()
+    assert page.input_value("#grid") == "1" and "grid" not in page.url, page.url
+    # A plan that does not fit into the tab: the page says that, too.
+    v.open("index.html")
+    page.evaluate("sessionStorage.setItem('full', 'x'.repeat(5 * 1024 * 1024 - 2000))")
+    page.set_input_files("#pick", file(PLAN))
+    plan("Your plan")
+    assert "open the file again" in read("#kept"), read("#kept")
+    page.reload()
+    plan("Sample")
+print("Plan file: same rooms, reasons, robots apart, faults named, kept in the tab OK")

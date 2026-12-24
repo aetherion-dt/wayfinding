@@ -43,14 +43,15 @@ export function unpack(items) {
 }
 
 /* An opened file stays with this tab, so the other pages can use it too. It is
-   gone when the tab closes; a model too large to keep is simply not carried. */
+   gone when the tab closes. False if there is no room for it. */
 const key = "wayfinding.model";
 export function keep(pieces) {
   try {
-    if (pieces) sessionStorage.setItem(key, JSON.stringify(pack(pieces)));
-    else sessionStorage.removeItem(key);
-  } catch {
     sessionStorage.removeItem(key);
+    if (pieces) sessionStorage.setItem(key, JSON.stringify(pack(pieces)));
+    return true;
+  } catch {
+    return false;
   }
 }
 export function kept() {

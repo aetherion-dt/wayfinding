@@ -71,6 +71,19 @@ export function address(values) {
     else url.searchParams.set(key, value);
   if (url.href !== location.href) history.replaceState(null, "", url);
 }
+// No address can hold a file, so the page says where an opened plan is.
+export const whereKept = (inTab) =>
+  inTab
+    ? T(
+        "이 탭에만 남아 있습니다. 새로고침하면 선택이 처음으로 돌아가고, 링크로는 예시가 열립니다.",
+        "Stays in this tab only. A reload resets your choices, and a link opens the sample.",
+        "このタブにだけ残ります。再読み込みすると選択は最初に戻り、リンクではサンプルが開きます。",
+      )
+    : T(
+        "지금 이 화면에만 열려 있습니다. 새로고침하거나 다른 페이지로 가면 파일을 다시 열어 주세요.",
+        "Open on this page only. After a reload or on another page, open the file again.",
+        "今の画面でだけ開いています。再読み込みや別のページでは、ファイルを開き直してください。",
+      );
 const links = pages.map(([page, ...names]) => {
   const a = document.createElement("a");
   const own = page.replace(".html", "");

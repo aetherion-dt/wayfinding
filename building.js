@@ -14,7 +14,16 @@ import {
   transferKey,
 } from "./mobility.js";
 import { keep, kept, openFile, openIfc, openSample } from "./model-file.js";
-import { $, address, download, el, icon, link, refill } from "./shell.js";
+import {
+  $,
+  address,
+  download,
+  el,
+  icon,
+  link,
+  refill,
+  whereKept,
+} from "./shell.js";
 import { stage } from "./stage.js";
 import {
   barrierText,
@@ -89,6 +98,7 @@ let g,
   joining = null,
   progress = 0,
   running = null,
+  inTab = true, // an opened plan is still there after a reload
   loading = false;
 
 const view = stage($("stage"), { onPick: pick, describe });
@@ -1255,6 +1265,8 @@ function controls() {
       : []),
   );
   select.value = source;
+  $("kept").hidden = source !== "own";
+  $("kept").textContent = whereKept(inTab);
   $("start").replaceChildren(
     ...g.levels.map((_, f) => {
       const group = el("optgroup", { label: floorName(f) });
@@ -1284,7 +1296,9 @@ function entrance() {
   )?.index;
 }
 function reset(model, name) {
-  const graph = network(model, +$("grid").value);
+  // A drawn plan comes with the grid that fits its doors, and takes it along.
+  const drawn = $("grid").disabled && model !== parts;
+  const graph = network(model, drawn ? 1 : +$("grid").value);
   if (model !== parts) {
     doorEdits = {};
     spaceEdits = {};
@@ -1294,9 +1308,8 @@ function reset(model, name) {
     if (sample) $("width").value = sample.width;
   }
   g = graph;
-  // A drawn plan comes with the grid that fits its doors.
   $("grid").disabled = !!g.meta?.plan;
-  if (g.meta?.plan) $("grid").value = g.step;
+  $("grid").value = g.step;
   parts = model;
   source = name;
   chosen = null;
@@ -1329,9 +1342,11 @@ async function load(name, file) {
       : name === "own"
         ? kept()
         : await samples[name].read();
+    // Only the visitor's own choice of a sample lets an opened plan go.
+    const chosen = !!g;
     reset(model, file ? "own" : name);
-    if (file) keep(model);
-    else if (name !== "own") keep(null);
+    if (file || (chosen && name !== "own")) inTab = keep(file ? model : null);
+    $("kept").textContent = whereKept(inTab);
   } catch (e) {
     complain(e.message);
     if (g) scene();

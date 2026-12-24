@@ -153,6 +153,7 @@ with visit() as v:
     page.set_input_files("#file", "gallery.dxf")
     expect(loc("#readout")).to_contain_text("24 × 16 m")
     assert page.input_value("#layer") == "WALL"
+    expect(loc("#kept")).to_contain_text("다시 열어")
     assert page.input_value("#units") == "0.001"
     page.select_option("#units", "1")
     expect(loc("#notice")).to_contain_text("4~500")

@@ -4,7 +4,7 @@ import { dispatch, place, timing } from "./fleet.js";
 import { T, onLang } from "./lang.js";
 import { roomAt, roomPoint } from "./mobility.js";
 import { kept, openSample } from "./model-file.js";
-import { $, address, download, el, icon, onTheme } from "./shell.js";
+import { $, address, download, el, icon, onTheme, whereKept } from "./shell.js";
 import { stage } from "./stage.js";
 import {
   barrierText,
@@ -170,7 +170,11 @@ function compare() {
       el("b", {
         className: met ? "bad-text" : "",
         textContent:
-          T(`마주침 ${met}회`, `${met} meetings`, `鉢合わせ ${met}回`) +
+          T(
+            `마주침 ${met}회`,
+            `${met} ${met === 1 ? "meeting" : "meetings"}`,
+            `鉢合わせ ${met}回`,
+          ) +
           " · " +
           T(
             `${clock(last)}에 끝남`,
@@ -795,7 +799,7 @@ function controls() {
         "Sample building (synthetic)",
         "サンプル建物（合成）",
       )
-    : T("내 도면", "Your plan", "自分の図面");
+    : T("내 도면. ", "Your plan. ", "自分の図面。") + whereKept(true);
   face();
 }
 $("outage").onchange = $("width").onchange = () => compute(true);

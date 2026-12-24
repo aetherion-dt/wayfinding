@@ -4,7 +4,7 @@ import { directions } from "./directions.js";
 import { T, onLang } from "./lang.js";
 import { doorIssue, explain, roomPoint } from "./mobility.js";
 import { keep, kept, openFile, openSample } from "./model-file.js";
-import { $, el, icon } from "./shell.js";
+import { $, el, icon, whereKept } from "./shell.js";
 import { stage } from "./stage.js";
 import {
   barrierText,
@@ -32,6 +32,7 @@ const movers = {
 };
 let g,
   sample = true,
+  inTab = true, // an opened plan is still there after a reload
   from, // { room } or { node }
   to,
   who = "foot",
@@ -526,7 +527,8 @@ function controls() {
     `${g.levels.length}階分 · 部屋 ${count(g.meta?.spaces.length ?? 0)} · 扉 ${count(g.meta?.doors.length ?? 0)}`,
   );
   if (g.meta?.plan?.moved) $("buildingNote").textContent += gridNote(g);
-  $("sample").hidden = sample;
+  $("sample").hidden = $("kept").hidden = sample;
+  $("kept").textContent = whereKept(inTab);
 }
 for (const id of ["from", "to"])
   $(id).onchange = () => set(id, { room: +$(id).value });
@@ -626,7 +628,9 @@ async function open(source, again) {
       ? await openFile(source)
       : (own ?? (await openSample()));
     start(pieces, !source && !own);
-    if (!own) keep(source ? pieces : null);
+    // Only the visitor's own choice of the sample lets an opened plan go.
+    if (source || !again) inTab = keep(source ? pieces : null);
+    $("kept").textContent = whereKept(inTab);
   } catch (e) {
     box.textContent = e.message;
     box.hidden = false;

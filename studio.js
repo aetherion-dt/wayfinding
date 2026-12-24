@@ -1,6 +1,15 @@
 import { arrange, build, dxf, dxfInfo, length, simulate } from "./geometry.js";
 import { T, num, onLang } from "./lang.js";
-import { $, address, download, el, icon, link, onTheme } from "./shell.js";
+import {
+  $,
+  address,
+  download,
+  el,
+  icon,
+  link,
+  onTheme,
+  whereKept,
+} from "./shell.js";
 
 const pi = Math.PI;
 const point = (i) => m.points[i];
@@ -886,6 +895,14 @@ function choices() {
   );
   $("plan").value = own ? "own" : source.kind;
   $("cad").hidden = !own || !source.text;
+  $("kept").hidden = !own;
+  $("kept").textContent =
+    whereKept(false) +
+    T(
+      " JSON으로 저장하면 도면과 안내판이 함께 남습니다.",
+      " Saving the JSON keeps the plan with its signs.",
+      "JSONで保存すると、図面と案内板が一緒に残ります。",
+    );
   const all = T("모든 레이어", "All layers", "すべてのレイヤー");
   if (source.text) {
     const was = $("layer").value;
