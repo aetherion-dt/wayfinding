@@ -2,6 +2,7 @@
   "pages": [
     "index.html",
     "building.html",
+    "robots.html",
     "arrival.html",
     "studio.html",
     "grid.html"
@@ -18,6 +19,7 @@
     "doors.ifc",
     "example.ifc",
     "find.js",
+    "fleet.js",
     "flow.js",
     "gallery.dxf",
     "geometry.js",
@@ -31,6 +33,7 @@
     "office.ifc",
     "office.json",
     "return-trip.js",
+    "robots.js",
     "shell.js",
     "simulate.js",
     "space.js",
