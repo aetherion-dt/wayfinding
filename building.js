@@ -20,6 +20,7 @@ import {
   download,
   el,
   icon,
+  keepHeight,
   link,
   refill,
   reveal,
@@ -1245,6 +1246,7 @@ function showTab(name, keepChoice) {
   if (!keepChoice) chosen = null;
   joining = null;
   pause();
+  keepHeight($("lists"));
   $("tabs").replaceChildren(
     ...Object.entries(tabs).map(([key, label]) =>
       el("button", {

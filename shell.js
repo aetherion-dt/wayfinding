@@ -52,6 +52,16 @@ for (const [code, name] of Object.entries(languages))
   language.add(new Option(name, code));
 mast?.append(brand, nav, language, theme);
 
+/* A list or card that gets shorter keeps its height, so that the page below
+   and the scroll position stay where they are. A new width starts again. */
+export function keepHeight(node) {
+  if (node.dataset.width !== String(innerWidth)) {
+    node.dataset.width = innerWidth;
+    node.style.minHeight = "";
+  }
+  node.style.minHeight = node.offsetHeight + "px";
+}
+
 const here = location.pathname
   .split("/")
   .pop()

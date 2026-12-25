@@ -10,6 +10,7 @@ import {
   download,
   el,
   icon,
+  keepHeight,
   onTheme,
   reveal,
   whereKept,
@@ -517,6 +518,7 @@ function waits() {
     "Nobody has to wait.",
     "待つ必要はありません。",
   );
+  keepHeight($("waits"));
   $("waits").replaceChildren(
     ...items.map(({ id, t, node, w, m }) => {
       const text = m
