@@ -10,15 +10,18 @@ import {
   barrierText,
   doorOf,
   doorTitle,
+  edgeNote,
   floorName,
   gridNote,
   metres,
+  mustMeasure,
   noWay,
   roomOf,
   roomTitle,
   stepIcon,
   stepPlace,
   stepText,
+  unmeasured,
   walksOn,
 } from "./wording.js";
 
@@ -82,12 +85,13 @@ function update() {
   step = -1;
   $("who").replaceChildren(
     ...Object.entries(movers).map(([key, m]) => {
-      const { result } = all[key];
+      const { result, barriers } = all[key];
+      const ask = unmeasured(barriers);
       return el(
         "button",
         {
           type: "button",
-          className: result ? "" : "none",
+          className: result ? "" : ask ? "ask" : "none",
           "aria-pressed": String(key === who),
           onclick: () => {
             who = key;
@@ -99,7 +103,9 @@ function update() {
         el("b", {
           textContent: result
             ? metres(result.walk)
-            : T("길 없음", "no route", "経路なし"),
+            : ask
+              ? T("재 봐야 함", "not known", "要計測")
+              : T("길 없음", "no route", "経路なし"),
         }),
       );
     }),
@@ -111,17 +117,21 @@ function update() {
 
 function answer() {
   const { result, barriers, shortcut } = found;
-  const width = movers[who].profile.width;
+  const width = movers[who].profile.width,
+    ask = unmeasured(barriers);
   $("total").textContent = result
     ? metres(result.walk)
-    : who === "wheels"
+    : ask
+      ? mustMeasure()
+      : who === "wheels"
       ? T("휠체어로 갈 수 없습니다", "No step-free way", "車いすでは行けません")
       : T(
           "갈 수 있는 길이 없습니다",
           "No way through",
           "通れる経路がありません",
         );
-  $("total").classList.toggle("bad-text", !result);
+  $("total").classList.toggle("bad-text", !result && !ask);
+  $("total").classList.toggle("warm-text", ask);
   const doors = result ? result.steps.flatMap((e) => e.doors ?? []) : [];
   const widths = doors
     .map((d) => doorValue(doorOf(g, d), {}).value)
@@ -144,13 +154,14 @@ function answer() {
           widths.length &&
           T("가장 좁은 문 ", "narrowest door ", "最も狭い扉 ") +
             metres(Math.min(...widths), 2),
+        (from.room || to.room) && edgeNote(),
       ]
         .filter(Boolean)
         .join(" · ")
     : title(from) + " → " + title(to);
   const why = $("why");
   why.hidden = !(shortcut || !result);
-  why.classList.toggle("bad", !result);
+  why.classList.toggle("bad", !result && !ask);
   if (!result) {
     const fix =
       barriers.length === 1 && barriers[0].type === "lift"
@@ -258,7 +269,8 @@ function walk() {
           `案内 ${legs.length}ステップ`,
         )
       : `${step + 1}/${legs.length} ${stepText(legs[step], legs, step)}`;
-  $("now").classList.toggle("bad-text", !result);
+  $("now").classList.toggle("bad-text", !result && !unmeasured(barriers));
+  $("now").classList.toggle("warm-text", unmeasured(barriers));
   $("where").textContent = !result
     ? barriers.length
       ? barrierText(g, barriers[0], movers[who].profile.width)
@@ -311,7 +323,8 @@ function draw() {
   const route = found.result ?? found.relaxed;
   const start = route?.path[0] ?? middle(from),
     last = route?.path.at(-1) ?? middle(to);
-  const leg = legs[step];
+  const leg = legs[step],
+    ask = unmeasured(found.barriers);
   view.set({
     outage,
     routes: route
@@ -319,7 +332,7 @@ function draw() {
           {
             steps: route.steps,
             faint: !found.result,
-            color: found.result ? null : c.bad,
+            color: found.result ? null : ask ? c.warm : c.bad,
             focus: leg && [leg.start, leg.end],
           },
         ]
@@ -337,12 +350,15 @@ function draw() {
   });
   const items = [
     [
-      found.result ? "blue" : "bad",
+      found.result ? "blue" : ask ? "warm" : "bad",
       "line",
       found.result
         ? T("길", "Route", "経路")
-        : T("막힌 길", "Blocked way", "通れない経路"),
+        : ask
+          ? T("재 봐야 아는 길", "Way to measure", "計測が必要な経路")
+          : T("막힌 길", "Blocked way", "通れない経路"),
     ],
+    leg && ["step", "line", T("지금 구간", "This step", "今の区間")],
     [...doors.values()].includes("used") && [
       "green",
       "",

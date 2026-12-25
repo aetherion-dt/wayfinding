@@ -142,6 +142,18 @@ export function barrierText(g, b, width) {
     ),
   }[b.type];
 }
+// Nothing but missing door widths in the way: that is "not known", not "no".
+export const unmeasured = (barriers) =>
+  barriers.length > 0 && barriers.every((b) => b.type === "unknown");
+export const mustMeasure = () =>
+  T("재 봐야 압니다", "Measure first", "計測が必要です");
+// A way runs from the edge of one room to the edge of the other.
+export const edgeNote = () =>
+  T(
+    "두 방 안에서 걷는 거리는 뺌",
+    "the walk inside the two rooms is left out",
+    "2つの部屋の中を歩く分は含まない",
+  );
 export const noWay = () =>
   T(
     "이어진 길이 없습니다. 바닥이나 층 연결이 끊겼거나 통로가 너무 좁습니다.",

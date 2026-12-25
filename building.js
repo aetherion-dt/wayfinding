@@ -37,6 +37,7 @@ import {
   roomName,
   roomOf,
   roomTitle,
+  unmeasured,
   walksOn,
 } from "./wording.js";
 
@@ -237,7 +238,9 @@ const stateOf = (row) =>
     ? "open"
     : row.barriers.some((b) => b.type === "room")
       ? "staff"
-      : "shut";
+      : unmeasured(row.barriers)
+        ? "ask"
+        : "shut";
 function roomPanel() {
   const p = rules();
   $("rooms").querySelector(".field").hidden = !begin;
@@ -269,13 +272,21 @@ function roomPanel() {
     `${counted.length}か所中 ${open}か所へ行ける`,
   );
   $("total").classList.toggle("bad-text", open < counted.length);
-  $("totalNote").textContent = staff
-    ? T(
+  $("totalNote").textContent = [
+    staff &&
+      T(
         `직원 구역 ${staff}곳은 빼고 셌습니다.`,
         `${staff} staff-only rooms are not counted.`,
         `職員用の${staff}か所は数えていません。`,
-      )
-    : "";
+      ),
+    T(
+      "거리에는 두 방 안에서 걷는 길이가 들어 있지 않습니다.",
+      "Distances leave out the walk inside the two rooms.",
+      "距離に2つの部屋の中を歩く分は含みません。",
+    ),
+  ]
+    .filter(Boolean)
+    .join(" ");
   const list = repairs(rows);
   $("repairs").replaceChildren(
     ...(list.length
@@ -396,7 +407,7 @@ function roomRow(row, expanded, p) {
       "span",
       {},
       el("span", {
-        className: state === "shut" ? "bad-text" : "",
+        className: { shut: "bad-text", ask: "warm-text" }[state] ?? "",
         textContent:
           row.room === begin
             ? T("출발", "start", "出発")
@@ -404,7 +415,9 @@ function roomRow(row, expanded, p) {
               ? metres(row.walk)
               : state === "staff"
                 ? T("직원 구역", "staff only", "職員用")
-                : T("막힘", "blocked", "通れない"),
+                : state === "ask"
+                  ? T("재 봐야 함", "measure first", "要計測")
+                  : T("막힘", "blocked", "通れない"),
       }),
       extra > 0
         ? el("small", {
@@ -1001,7 +1014,8 @@ function scene(look) {
   } else if (begin) {
     if (tab === "rooms")
       for (const row of rows)
-        if (stateOf(row) === "shut") rooms.set(row.room, { line: c.bad });
+        if (["shut", "ask"].includes(stateOf(row)))
+          rooms.set(row.room, { line: stateOf(row) === "ask" ? c.warm : c.bad });
     const start = {
       node: roomPoint(g, roomOf(g, begin)),
       hollow: true,
@@ -1010,6 +1024,7 @@ function scene(look) {
     pins = [start];
     if (chosen?.room && chosen.room !== begin) {
       found = explain(g, { room: begin }, { room: chosen.room }, "all", p);
+      const stop = unmeasured(found.barriers) ? c.warm : c.bad;
       const way = found.result ?? found.relaxed;
       if (way) {
         if (view.floor() != null && !walksOn(g, way, view.floor()))
@@ -1019,7 +1034,7 @@ function scene(look) {
           {
             steps: way.steps,
             faint: !found.result,
-            color: found.result ? null : c.bad,
+            color: found.result ? null : stop,
           },
         ];
         pins.push({
@@ -1027,7 +1042,7 @@ function scene(look) {
           label: roomTitle(roomOf(g, chosen.room)),
         });
       }
-      rooms.set(chosen.room, { line: found.result ? c.blue : c.bad });
+      rooms.set(chosen.room, { line: found.result ? c.blue : stop });
       now = roomTitle(roomOf(g, chosen.room)) + " · ";
       now += found.result
         ? [
@@ -1055,19 +1070,27 @@ function scene(look) {
       ]);
     if (d.f != null && !doors.has(d.index)) doors.set(d.index, "used");
   }
-  $("now").textContent =
-    now ||
-    (tab === "doors"
-      ? T(
-          "목록이나 도면에서 문을 고르세요.",
-          "Choose a door in the list or on the plan.",
-          "一覧か図面で扉を選んでください。",
-        )
-      : T(
-          "방을 고르면 길이 보입니다.",
-          "Choose a room to see the way.",
-          "部屋を選ぶと経路が見えます。",
-        ));
+  // On a phone the count in the list is below the screen, so it is here as well.
+  $("now").replaceChildren(
+    ...(now
+      ? [now]
+      : tab === "doors"
+        ? [
+            T(
+              "목록이나 도면에서 문을 고르세요.",
+              "Choose a door in the list or on the plan.",
+              "一覧か図面で扉を選んでください。",
+            ),
+          ]
+        : [
+            begin ? el("b", { textContent: $("total").textContent }) : "",
+            T(
+              "방을 고르면 길이 보입니다.",
+              "Choose a room to see the way.",
+              "部屋を選ぶと経路が見えます。",
+            ),
+          ]),
+  );
   view.set({
     routes,
     pins,
@@ -1090,6 +1113,12 @@ function legend(doors) {
         "color-mix(in srgb, var(--bad) 25%, var(--room))",
         "",
         T("못 가는 방", "Room out of reach", "行けない部屋"),
+      ],
+    tab === "rooms" &&
+      rows.some((r) => stateOf(r) === "ask") && [
+        "color-mix(in srgb, var(--warm) 25%, var(--room))",
+        "",
+        T("재 봐야 아는 방", "Room to measure for", "計測が必要な部屋"),
       ],
     states.includes("narrow") && [
       "var(--bad)",
@@ -1374,6 +1403,12 @@ $("start").onchange = () => {
 };
 for (const id of [...choices, ...flags, "outage", "staff", "policy"])
   $(id).onchange = () => g && update();
+// The switches above the drawing: on a short phone the answer comes up to them.
+for (const id of ["width", "outage", "staff"])
+  $(id).addEventListener("change", () => {
+    if (matchMedia("(max-width: 860px)").matches)
+      $("now").scrollIntoView({ block: "nearest" });
+  });
 $("grid").onchange = () => {
   const room = begin;
   try {
@@ -1413,6 +1448,7 @@ $("csv").onclick = () => {
       {
         open: T("갈 수 있음", "reachable", "行ける"),
         staff: T("직원 구역", "staff only", "職員用"),
+        ask: T("재 봐야 함", "measure first", "要計測"),
         shut: T("막힘", "blocked", "通れない"),
       }[stateOf(row)],
       row.walk,

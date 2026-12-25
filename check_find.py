@@ -11,12 +11,15 @@ with visit() as v:
 
     who.nth(1).click()
     assert read("#total") == "44 m" and "D24" in read("#why")
+    # The number says what it leaves out, and a short way keeps both ends in sight.
+    assert "두 방 안에서" in read("#facts")
     # Step by step: the text, the list and the buttons agree.
     steps = page.locator("#steps button").count()
     for i in range(1, steps):
         page.click("#next")
         assert read("#now").startswith(f"{i}/{steps - 1}")
         assert page.locator("#steps [aria-current=step]").count() == 1
+        assert "지금 구간" in read("#legend")
     assert page.is_disabled("#next")
     page.locator("#steps button").last.click()
 
@@ -60,8 +63,11 @@ with visit() as v:
 
     # Addresses from someone else, in other languages, and a broken one.
     v.open("index.html", "?from=112&to=213&who=wheels&lang=en")
+    # A width nobody recorded is "not known", a narrow door or a stopped lift is "no".
     assert "no recorded clear width" in read("#why")
-    assert read("#total") == "No step-free way"
+    assert read("#total") == "Measure first" and "not known" in who.nth(1).inner_text()
+    page.check("#outage")
+    assert read("#total") == "No step-free way" and "no route" in who.nth(1).inner_text()
     v.open("index.html", "?from=nowhere&to=307&closed=x-9999&lang=ja")
     assert page.locator("#to option:checked").inner_text().startswith("307")
 

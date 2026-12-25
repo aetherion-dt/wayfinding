@@ -240,4 +240,19 @@ with visit(width=390, height=844, lang="ja", has_touch=True, is_mobile=True) as 
     page.locator("#roomRows .line").last.scroll_into_view_if_needed()
     box = page.locator("#stage").bounding_box()
     assert box["y"] >= 0 and box["y"] + box["height"] < 844
+    # A switch above the drawing and the number it changes are on the screen together.
+    for width, height in ((390, 844), (320, 640)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.reload()
+        page.wait_for_selector("html.ready")
+        page.evaluate("scrollTo(0, 0)")
+        page.set_checked("#outage", False)
+        page.evaluate("scrollTo(0, 0)")
+        page.check("#outage")
+        assert page.inner_text("#total") in page.inner_text("#now")
+        for name in ("#outage", "#now"):
+            box = page.locator(name).bounding_box()
+            assert 0 <= box["y"] and box["y"] + box["height"] <= height, (width, name, box)
+    keys = page.evaluate("(e => [e.scrollWidth, e.clientWidth])(document.querySelector('#legend'))")
+    assert keys[0] <= keys[1], keys
 print("Plan check: rooms, doors, two points, own files, 3 languages, 5 widths OK")
