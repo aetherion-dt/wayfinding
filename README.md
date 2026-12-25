@@ -59,4 +59,4 @@ All plans and people are made for this project: `office.ifc` by [office-fixture.
 
 Libraries: [three.js](https://github.com/mrdoob/three.js) (MIT) and [web-ifc](https://github.com/ThatOpen/engine_web-ifc) (MPL-2.0), both unchanged; glTF Validator (Apache-2.0) for tests; OR-Tools (Apache-2.0) only to regenerate the car parks.
 
-This repository has no licence of its own yet, so no permission to reuse the code is granted for now.
+The code and the sample plans of this repository are under the [MIT licence](LICENSE).
