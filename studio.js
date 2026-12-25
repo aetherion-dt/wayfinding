@@ -968,6 +968,14 @@ for (const id of ["units", "layer", "grid"])
     }
   };
 function useJson(data, name) {
+  if (data.schema === "floorplan/1")
+    throw Error(
+      T(
+        "Floorplan Engine에서 그린 도면은 길찾기, 도면 점검, 로봇에서 열립니다. 여기서는 벽이 선으로 그려진 DXF나 여기서 저장한 JSON이 필요합니다.",
+        "Plans drawn in Floorplan Engine open under Routes, Plan check and Robots. This page needs a DXF with walls drawn as lines, or a JSON saved here.",
+        "Floorplan Engineで描いた図面は、経路・図面点検・ロボットで開けます。ここでは、壁が線で描かれたDXFか、ここで保存したJSONが必要です。",
+      ),
+    );
   let kept = null;
   if (data.schema === "wayfinding/1") {
     const model = build(data);

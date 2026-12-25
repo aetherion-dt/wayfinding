@@ -62,6 +62,11 @@ for size in ({}, dict(width=390, height=844, has_touch=True, is_mobile=True)):
             assert "Your plan" in read("#building")
 with visit(lang="en") as v:
     page, read = v.page, v.page.inner_text
+    # The page for signs needs another kind of file and says so.
+    v.open("studio.html")
+    page.set_input_files("#file", file(PLAN))
+    expect(page.locator("#notice")).to_contain_text("DXF")
+    assert "Plan check" in read("#notice") and "500 m" not in read("#notice")
     follow = lambda name: page.click(f'nav a[href^="{name}"]')
     plan = lambda name: expect(page.locator("#building")).to_contain_text(name)
     source = lambda name: expect(page.locator("#source")).to_have_value(name)
