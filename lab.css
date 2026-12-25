@@ -74,7 +74,7 @@ html:not(.ready) main > :not(h1, .lead) {
   }
 }
 body {
-  max-width: 1240px;
+  max-width: 1312px;
   margin: auto;
   padding: 14px clamp(12px, 3vw, 36px) 40px;
   color: var(--ink);
@@ -92,7 +92,7 @@ body:lang(ja) {
 }
 h1 {
   margin: 0;
-  font-size: clamp(21px, 2.3vw, 28px);
+  font-size: clamp(21px, 3.2vw, 24px);
   line-height: 1.25;
   letter-spacing: -0.03em;
 }
