@@ -103,6 +103,23 @@ with visit(width=390, height=844, lang="ja", has_touch=True, is_mobile=True) as 
     for lang in ("ko", "en", "ja"):
         page.select_option("#language", lang)
         v.fits()
+    # Following a visitor changes the word on the button, not the place of anything.
+    places = """() => ["#follow", "#prev", "#trips", "#tests"].map((s) => {
+      const r = document.querySelector(s).getBoundingClientRect();
+      return [r.x, r.y + scrollY].map(Math.round);
+    })"""
+    for width in (390, 320):
+        page.set_viewport_size({"width": width, "height": 844})
+        for lang in ("ko", "en", "ja"):
+            page.select_option("#language", lang)
+            before = page.evaluate(places)
+            page.tap("#follow")
+            page.wait_for_timeout(1000)
+            during = page.evaluate(places)
+            page.tap("#follow")
+            assert before == during, (width, lang, before, during)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("scrollTo(0, 0)")
     page.touchscreen.tap(*spot(page, 16))
     page.touchscreen.tap(*spot(page, 10))
     expect(page.locator("#ways button").nth(3)).to_have_attribute(

@@ -115,12 +115,21 @@
       #follow {
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 6px;
+        /* Room for the longer of its two words, so the row does not move. */
+        min-width: 112px;
       }
       #eye {
         display: block;
         width: 100%;
         border-radius: 12px;
+      }
+      /* Two lines, the most this sentence takes on a phone. */
+      @media (max-width: 480px) {
+        #seen {
+          min-height: 3em;
+        }
       }
       #move {
         justify-content: center;
