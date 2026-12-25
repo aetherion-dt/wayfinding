@@ -72,6 +72,10 @@
       #who .none[aria-pressed="true"] b {
         color: var(--bad);
       }
+      #who .ask b,
+      #who .ask[aria-pressed="true"] b {
+        color: var(--warm);
+      }
       #shut {
         flex: 1 1 150px;
         min-width: 0;
@@ -126,7 +130,7 @@
       }
       #steps button:hover,
       #steps [aria-current] {
-        background: color-mix(in srgb, var(--warm) 13%, transparent);
+        background: color-mix(in srgb, var(--step) 13%, transparent);
       }
       #steps .icon {
         grid-row: 1 / 3;

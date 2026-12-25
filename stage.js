@@ -131,6 +131,7 @@ export function stage(host, { onPick, onFloor, describe } = {}) {
         "blue",
         "green",
         "warm",
+        "step",
         "bad",
         "slab",
         "room",
@@ -558,7 +559,7 @@ export function stage(host, { onPick, onFloor, describe } = {}) {
           if (b > a) {
             const part = points.slice(a, b + 1);
             trace(ctx, part, f, colors.card, width + 7);
-            trace(ctx, part, f, colors.warm, width + 2);
+            trace(ctx, part, f, colors.step, width + 2);
             arrows(ctx, part, f, colors.card);
           }
         }
@@ -585,7 +586,7 @@ export function stage(host, { onPick, onFloor, describe } = {}) {
         line(
           a,
           b,
-          focus ? colors.warm : (r.color ?? colors.blue),
+          focus ? colors.step : (r.color ?? colors.blue),
           focus ? 8 : (r.width ?? 6),
           (over && !focus ? 0.45 : 1) * dim,
           over && !focus ? [2, 8] : [],
@@ -691,6 +692,8 @@ export function stage(host, { onPick, onFloor, describe } = {}) {
           font: face(11, 800),
           color: pin.hollow ? color : colors.card,
         });
+      // The label of one end must not hide the other end of a short way.
+      taken.push([x - 8, y - 8, 16, 16]);
       const seen = x > 0 && y > 0 && x < size[0] && y < size[1];
       if (pin.label && seen) taken.later.push([pin.label, x, y - 13, color]);
     }
