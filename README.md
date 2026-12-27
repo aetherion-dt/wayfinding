@@ -1,4 +1,4 @@
-# Aetherion Wayfinding Lab
+# Aetherion Wayfinding
 
 **Can this person, or this robot, reach that room? If not, which door is in the way?**
 
@@ -27,7 +27,7 @@ For a static host, `npm run build` copies the listed files and the licences of t
 
 | Page | Question | You give | You get |
 |---|---|---|---|
-| Routes | How do I get there, and what stops me? | two rooms, or your own plan (IFC, or a file saved in Floorplan Engine) | steps, metres, the doors in the way |
+| Routes | How do I get there, and what stops me? | two rooms, or your own plan (IFC, or a file saved in [Floorplan Engine](https://github.com/aetherion-dt/floorplan-engine)) | steps, metres, the doors in the way |
 | [Plan check](docs/plan.md) | Which rooms can nobody reach? | IFC, a width | all rooms, the doors to measure or widen first, CSV and JSON |
 | [Robots](docs/robots.md) | Who waits for whom? | delivery, cleaning and patrol jobs | a timetable without meetings, delays with their cause, JSON |
 | [Arrivals](docs/arrivals.md) | Will everyone be on time? | arrivals, desk, lifts, exit lanes | where 240 visitors wait, the queue at the exit, JSON |

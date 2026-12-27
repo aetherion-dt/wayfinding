@@ -103,8 +103,8 @@ group(building, floors)
 header = f.header.file_name
 header.name = "example.ifc"
 header.time_stamp = "2026-01-01T00:00:00"
-header.author = ("Aetherion Wayfinding Lab",)
+header.author = ("Aetherion Wayfinding",)
 header.organization = ("Aetherion",)
 header.preprocessor_version = "Aetherion IFC fixture 1"
-header.originating_system = "Wayfinding Lab"
+header.originating_system = "Wayfinding"
 Path("example.ifc").write_text(f.to_string())

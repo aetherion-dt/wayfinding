@@ -478,7 +478,7 @@ group(building, storeys);
 const text = `ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION(('Synthetic office for route checks'),'2;1');
-FILE_NAME('office.ifc','2026-01-01T00:00:00',('Aetherion'),('Aetherion'),'Aetherion','Wayfinding Lab','');
+FILE_NAME('office.ifc','2026-01-01T00:00:00',('Aetherion'),('Aetherion'),'Aetherion','Wayfinding','');
 FILE_SCHEMA(('IFC4'));
 ENDSEC;
 DATA;
