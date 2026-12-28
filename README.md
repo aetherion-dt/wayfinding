@@ -33,7 +33,9 @@ For a static host, `npm run build` copies the listed files and the licences of t
 | [Arrivals](docs/arrivals.md) | Will everyone be on time? | arrivals, desk, lifts, exit lanes | where 240 visitors wait, the queue at the exit, JSON |
 | [Signs](docs/signs.md) | Where do signs help? | a DXF or the sample | who gets lost with each placement, a 3D walk, JSON and GLB |
 
-![Four robots, one lift: robot 2 waits for robot 1 on the ground floor](docs/robots.png)
+[Step through the robot timetable](https://labs.atrn.ai/demo/wayfinding/robots.html?lang=en). Use the arrows above the tracks to visit a wait or a meeting. Outlines identify the affected robots at that time. Switching between giving way and taking the shortest routes keeps the same elapsed time.
+
+![The highlighted lane shows robot 2 waiting on the first floor](docs/robots.png)
 
 ## Reading the results
 
