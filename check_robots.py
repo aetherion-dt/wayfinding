@@ -16,6 +16,18 @@ with visit() as v:
     first = export()
     assert first["simulated"] and len(first["robots"]) == 4
     apart(first)
+    page.click("#doorTrial")
+    assert page.input_value("#diffRobot") == "2"
+    assert loc("#routeDiff b").all_text_contents() == [
+        "98 → 128", "41 → 73", "2:06 → 3:35", "3:28 → 4:30"]
+    assert float(page.input_value("#seek")) == 52
+    apart(export())
+    page.click("#overlay")
+    assert loc("#overlay").get_attribute("aria-pressed") == "false"
+    page.click("#splitTime")
+    assert loc("#overlay").get_attribute("aria-pressed") == "true"
+    page.click("#doorTrial")
+    assert export() == first
     assert "0회" in loc("#compare button").nth(1).inner_text()
     assert loc("#liftReplay").is_hidden()
     page.select_option("#liftPick", index=3)

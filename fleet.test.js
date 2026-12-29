@@ -296,7 +296,7 @@ test("meetings are found when robots ignore each other", () => {
   assert.equal(meetings(floor, [line([0, 1]), line([3, 4])]).length, 0);
 });
 
-import { liftTrips, liftReplay } from "./fleet.js";
+import { liftTrips, liftReplay, separationTime } from "./fleet.js";
 
 test("landing wait excludes work and is tied to this departure", () => {
   const floor = {tick: 0.5, g: {nodes: [{f:0}, {f:1}]}};
@@ -320,4 +320,25 @@ test("lift handoff sends only supported complete trips", () => {
     assert.equal(liftReplay("ko","delivery",{...trip,...invalid}),null);
   assert.equal(liftReplay("fr","delivery",trip),null);
   assert.equal(liftReplay("en","other",trip),null);
+});
+
+test("closing D7 reroutes the same patrol without conflicts", () => {
+  const list = [
+    {kind:"delivery",from:room("114"),to:room("307")},
+    {kind:"delivery",from:room("114"),to:room("204")},
+    {kind:"patrol",rooms:["308","310","209"].map(room)},
+    {kind:"cleaning",room:room("108")},
+  ];
+  const before = dispatch(g,list,{home});
+  const after = dispatch(g,list,{home,closed:[7]});
+  replay(after);
+  assert.equal(after.after.length,0);
+  assert.equal(separationTime(before,after,2),52);
+  assert.equal(separationTime(before,dispatch(g,list,{home,closed:[35]}),0),null);
+  const stats = plan => {
+    const r = plan.robots[2];
+    return [r.metres,r.waited,r.finish];
+  };
+  assert.deepEqual(stats(before),[98,41,208]);
+  assert.deepEqual(stats(after),[128,73,270]);
 });
