@@ -39,6 +39,12 @@ For a static host, `npm run build` copies the listed files and the licences of t
 | [Arrivals](docs/arrivals.md) | Will everyone be on time? | arrivals, desk, lifts, exit lanes | where 240 visitors wait, the queue at the exit, JSON |
 | [Signs](docs/signs.md) | Where do signs help? | a DXF or the sample | who gets lost with each placement, a 3D walk, JSON and GLB |
 
+**Inspect a blocked crossing** · Close D7 and open **D7 detour** for patrol robot 3. Tap 1, D7 or 2 to locate the split, blocked crossing and rejoin. The inset follows the planned grid edges between shared nodes (6 m dashed before, 22 m solid after). The door marker is the midpoint of the crossed grid edge. It is a schematic, not a surveyed door coordinate. The first crossing must match a walk on the same floor with the same endpoints. Missing routes, repeated nodes or reversed joins suppress the inset.
+
+**D7 갈림길** · D7을 차단하고 3번 순찰에서 1, D7, 2를 눌러 갈림점과 막힌 문, 합류점을 확인하세요. 점선 6m와 실선 22m는 해당 구간만 비교한 값입니다. 문 표시는 통과하던 격자 변의 중앙입니다.
+
+**D7 分岐** · D7を閉じ、3番の巡回で1、D7、2を押すと分岐、閉鎖扉、合流を確認できます。破線6mと実線22mはこの区間だけの距離です。扉の印は経路が扉を横切る格子辺の中点です。
+
 **3D detour comparison** · In the [coordinated robot example](https://labs.atrn.ai/demo/wayfinding/robots.html?lang=en), close D7 and switch between robots. The planner recomputes all jobs from departure. A follows the previous path and the numbered marker follows the new one on the same clock. Positions jumps to the largest sampled 3D separation (one-second samples, coarser for runs over 5,000 seconds). The columns compare horizontal distance, total waiting, arrival at the final work stop and return to the bay. A dash means the job could not be scheduled. The comparison lasts until the next plan change. Lift links use the current plan only.
 
 **3D 우회 비교** · 서로 양보 모드에서 D7을 닫으면 출발부터 다시 계산합니다. A는 이전 위치, 번호는 변경 후 위치입니다. 위치 비교를 누르면 두 위치가 가장 멀어진 표본 시각으로 이동합니다. 예시 순찰의 마지막 작업지 도착은 2:06에서 3:35로 늦어집니다. 수치는 합성 모의 결과입니다.

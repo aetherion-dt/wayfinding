@@ -296,7 +296,7 @@ test("meetings are found when robots ignore each other", () => {
   assert.equal(meetings(floor, [line([0, 1]), line([3, 4])]).length, 0);
 });
 
-import { liftTrips, liftReplay, separationTime } from "./fleet.js";
+import { liftTrips, liftReplay, separationTime, doorDetour } from "./fleet.js";
 
 test("landing wait excludes work and is tied to this departure", () => {
   const floor = {tick: 0.5, g: {nodes: [{f:0}, {f:1}]}};
@@ -334,6 +334,20 @@ test("closing D7 reroutes the same patrol without conflicts", () => {
   replay(after);
   assert.equal(after.after.length,0);
   assert.equal(separationTime(before,after,2),52);
+  const branch = doorDetour(g,before.robots[2].plan,after.robots[2].plan,7);
+  assert.equal(branch.floor,0);
+  assert.equal(branch.original.length-1,6);
+  assert.equal(branch.alternative.length-1,22);
+  assert.equal(branch.original[0],branch.alternative[0]);
+  assert.equal(branch.original.at(-1),branch.alternative.at(-1));
+  const edge = branch.original[branch.crossing];
+  assert.ok(g.adj[edge].some(e=>e.to===branch.original[branch.crossing+1] && e.doors.includes(7)));
+  assert.equal(doorDetour(g,before.robots[2].plan,null,7),null);
+  assert.equal(doorDetour(g,before.robots[2].plan,before.robots[2].plan,7),null);
+  assert.equal(doorDetour(g,before.robots[2].plan,after.robots[2].plan,9999),null);
+  const repeat = {visits:[...after.robots[2].plan.visits]};
+  repeat.visits.unshift(repeat.visits[0]);
+  assert.equal(doorDetour(g,before.robots[2].plan,repeat,7),null);
   assert.equal(separationTime(before,dispatch(g,list,{home,closed:[35]}),0),null);
   const stats = plan => {
     const r = plan.robots[2];

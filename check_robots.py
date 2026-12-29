@@ -21,6 +21,13 @@ with visit() as v:
     assert loc("#routeDiff b").all_text_contents() == [
         "98 → 128", "41 → 73", "2:06 → 3:35", "3:28 → 4:30"]
     assert float(page.input_value("#seek")) == 52
+    page.click("#traceDoor")
+    assert loc("#branchKeys span").all_text_contents() == ["이전 6 m", "우회 22 m"]
+    for part in ("fork","crossing","rejoin"):
+        loc("#"+part).press("Enter")
+        assert loc("#"+part).get_attribute("aria-pressed") == "true"
+    assert loc("#branchMap polyline").count() == 2
+    assert float(page.input_value("#seek")) == 52
     apart(export())
     page.click("#overlay")
     assert loc("#overlay").get_attribute("aria-pressed") == "false"
@@ -68,6 +75,8 @@ with visit() as v:
     assert "승강기" in blocked["robots"][0]["reason"] and "승강기" in read("#jobs")
     page.uncheck("#outage")
     page.select_option("#shut", "35")
+    page.select_option("#diffRobot","0")
+    assert loc("#traceDoor").is_hidden()
     assert not export()["robots"][0]["possible"] and "D35" in read("#jobs")
     loc("#closed button").click()
     page.select_option("#width", "1.2")
