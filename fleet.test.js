@@ -295,3 +295,29 @@ test("meetings are found when robots ignore each other", () => {
   assert.equal(head.node, 2);
   assert.equal(meetings(floor, [line([0, 1]), line([3, 4])]).length, 0);
 });
+
+import { liftTrips, liftReplay } from "./fleet.js";
+
+test("landing wait excludes work and is tied to this departure", () => {
+  const floor = {tick: 0.5, g: {nodes: [{f:0}, {f:1}]}};
+  const path = {visits: [{node:0,ready:0,out:2},{node:0,in:4,ready:10,out:20}],
+    rides: [{from:0,to:1,depart:20,arrive:54}]};
+  const [ride] = liftTrips(floor,path);
+  assert.deepEqual(ride, {fromFloor:1,toFloor:2,ready:5,depart:10,arrive:27,waitSec:5,rideSec:17});
+  path.visits.pop();
+  assert.deepEqual(liftTrips(floor,path), []);
+  assert.deepEqual(liftTrips(floor,null), []);
+});
+
+test("lift handoff sends only supported complete trips", () => {
+  const trip = {fromFloor:100,toFloor:1,rideSec:3600,waitSec:0,room:"omit"};
+  for (const lang of ["ko","en","ja"])
+    for (const job of ["delivery","cleaning","patrol"])
+      assert.equal(liftReplay(lang,job,trip),
+        `/demo/elevator-lab/?lang=${lang}&fromFloor=100&toFloor=1&rideSec=3600&waitSec=0&job=${job}`);
+  for (const invalid of [{fromFloor:0},{toFloor:101},{fromFloor:1},{toFloor:1.5},
+    {rideSec:0},{rideSec:3601},{waitSec:undefined},{waitSec:-1},{waitSec:3601},{waitSec:0.5}])
+    assert.equal(liftReplay("ko","delivery",{...trip,...invalid}),null);
+  assert.equal(liftReplay("fr","delivery",trip),null);
+  assert.equal(liftReplay("en","other",trip),null);
+});

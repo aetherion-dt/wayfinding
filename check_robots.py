@@ -17,9 +17,20 @@ with visit() as v:
     assert first["simulated"] and len(first["robots"]) == 4
     apart(first)
     assert "0회" in loc("#compare button").nth(1).inner_text()
+    assert loc("#liftReplay").is_hidden()
+    page.select_option("#liftPick", index=3)
+    assert loc("#liftReplay").get_attribute("href") == (
+        "/demo/elevator-lab/?lang=ko&fromFloor=1&toFloor=2&rideSec=17&waitSec=5&job=delivery")
+    assert loc("#lanes .selectedRide").get_attribute("data-n") == "2"
+    for i, t in enumerate((70, 75, 83, 92)):
+        phase = loc("#liftPhases button").nth(i)
+        phase.press("Enter")
+        assert float(page.input_value("#seek")) == t
+        assert phase.get_attribute("aria-current") == "step"
     alone = loc("#compare button").nth(0)
     assert "6회" in alone.inner_text()
     alone.click()
+    assert loc("#liftReplay").get_attribute("href") is None
     assert "마주친 곳" == read("#waitsTitle") and loc("#waits li").count() == 6
     loc("#compare button").nth(1).click()
     assert "기다린 곳" == read("#waitsTitle")

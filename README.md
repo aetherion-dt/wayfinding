@@ -39,6 +39,12 @@ For a static host, `npm run build` copies the listed files and the licences of t
 | [Arrivals](docs/arrivals.md) | Will everyone be on time? | arrivals, desk, lifts, exit lanes | where 240 visitors wait, the queue at the exit, JSON |
 | [Signs](docs/signs.md) | Where do signs help? | a DXF or the sample | who gets lost with each placement, a 3D walk, JSON and GLB |
 
+**Shared lift** · Choose the 1:15 delivery in the sample timetable. Robot 2 waits at the landing from 1:10, boards at 1:15 and exits at 1:32. Use the four time buttons to inspect the robot, then follow the Elevator Lab link. The simulation includes boarding and exit in the 17-second ride. The 5-second wait excludes work and delays elsewhere. Only language, job type, floors and whole-second durations travel to the hosted demo. An incomplete or unsupported trip has no link. Try [cleaning on floor 2](https://labs.atrn.ai/demo/wayfinding/robots.html?lang=en&jobs=c204) for a ride without a wait.
+
+**공유 승강기** · 예시에서 1:15 배송을 고르세요. 2번 로봇은 1:10부터 승강장에 5초 대기하고 1:15에 탑승해 1:32에 내립니다. 네 시점으로 이동하거나 승강기 상세 재생을 열 수 있습니다. 모의 운행 17초에는 승하차가 포함됩니다. 값이 불완전하면 링크를 제공하지 않습니다.
+
+**共用エレベーター** · 例の 1:15 の配送を選びます。2番のロボットは 1:10 から乗り場で5秒待ち、1:15 に乗り、1:32 に降ります。4つの時点を確認したり、詳細再生を開いたりできます。模擬運行の17秒には乗降を含みます。値が不足する場合はリンクを表示しません。
+
 [Step through the robot timetable](https://labs.atrn.ai/demo/wayfinding/robots.html?lang=en). Use the arrows above the tracks to visit a wait or a meeting. Outlines identify the affected robots at that time. Switching between giving way and taking the shortest routes keeps the same elapsed time.
 
 ![The highlighted lane shows robot 2 waiting on the first floor](docs/robots.png)
