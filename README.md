@@ -4,6 +4,12 @@
 
 Pick two rooms in a sample office and get the way step by step, on foot or in a wheelchair. When the short way is closed, the page names the door, its clear width and the width that is needed. The same plan then answers questions a facility manager has: which rooms nobody can reach, how several robots share one lift, where visitors queue and where signs help.
 
+While walking through a route, match the numbered circle at the end of the highlighted leg to **Next point**. Select the instruction to advance. The marker previews a planned turn or floor change and does not track your position.
+
+강조된 보행 구간 끝의 원 번호를 **다음 지점**과 맞춰 보세요. 안내를 누르면 다음 단계로 이동합니다. 번호는 계획된 경로의 지점을 표시하며 현재 위치를 추적하지 않습니다.
+
+歩行区間の終点にある丸数字と **次の地点** を照らし合わせ、案内を押して次に進みます。番号は予定経路上の目印で、現在地は追跡しません。
+
 ![The way to a boardroom in a wheelchair. Door D24 is 0.80 m wide, so the route is 5 m longer.](docs/route.png)
 
 방문자가 방을 고르면 길을 한 단계씩 보여 주고, 휠체어로 못 가면 막는 문과 필요한 폭을 알려 줍니다. 시설 담당자는 같은 도면으로 갈 수 없는 방, 로봇끼리 비키는 순서, 접수와 승강기 대기, 안내판 위치를 확인할 수 있습니다. 화면은 한국어·영어·일본어로 볼 수 있습니다. 예시 건물과 방문자, 로봇은 모두 합성입니다.

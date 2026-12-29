@@ -9,6 +9,15 @@ with visit() as v:
     assert read("#total") == "29 m" and "D24" not in read("#why")
     page.screenshot(path=OUTPUT / "find.png")
 
+    preview = page.locator("#preview")
+    assert preview.is_hidden()
+    page.click("#next")
+    assert read("#preview span") == "2" and "왼쪽" in preview.inner_text()
+    preview.press("Enter")
+    assert read("#now").startswith("2/") and "왼쪽" in read("#now")
+    page.click("#back")
+    page.click("#back")
+    assert preview.is_hidden()
     who.nth(1).click()
     assert read("#total") == "44 m" and "D24" in read("#why")
     # The number says what it leaves out, and a short way keeps both ends in sight.
