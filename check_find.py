@@ -13,6 +13,8 @@ with visit() as v:
     assert preview.is_hidden()
     page.click("#next")
     assert read("#preview span") == "2" and "왼쪽" in preview.inner_text()
+    assert "1층 · 108 복도" in preview.inner_text()
+    assert "표지판" in read("#routeCheck")
     preview.press("Enter")
     assert read("#now").startswith("2/") and "왼쪽" in read("#now")
     page.click("#back")
@@ -30,6 +32,7 @@ with visit() as v:
         assert page.locator("#steps [aria-current=step]").count() == 1
         assert "지금 구간" in read("#legend")
     assert page.is_disabled("#next")
+    assert preview.is_hidden() and page.is_hidden("#routeCheck")
     page.locator("#steps button").last.click()
 
     page.check("#outage")
@@ -104,3 +107,20 @@ with visit(width=390, height=844, lang="en", has_touch=True, is_mobile=True) as 
     assert page.is_visible("#closed button")
     assert page.locator("#stage").bounding_box()["y"] == top
 print("Entry page: route, reasons, address, own file, three languages, five widths OK")
+
+with visit(width=390, height=844, has_touch=True, reduced_motion="reduce") as v:
+    for width, height in [(390, 844), (820, 1180), (1440, 900)]:
+        v.page.set_viewport_size({"width": width, "height": height})
+        for lang, turn, cue in [("ko", "왼쪽", "표지판"), ("en", "left", "signs"), ("ja", "左", "案内表示")]:
+            page = v.open("index.html", "?lang=" + lang)
+            page.tap("#next")
+            preview = page.locator("#preview")
+            assert "108" in preview.inner_text() and turn in preview.inner_text()
+            assert cue in page.inner_text("#routeCheck")
+            assert preview.bounding_box()["height"] >= 44
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            preview.press("Enter")
+            assert page.inner_text("#now").startswith("2/")
+            page.tap("#back")
+            page.tap("#back")
+            assert page.is_hidden("#routeCheck")

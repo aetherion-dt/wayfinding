@@ -4,11 +4,11 @@
 
 Pick two rooms in a sample office and get the way step by step, on foot or in a wheelchair. When the short way is closed, the page names the door, its clear width and the width that is needed. The same plan then answers questions a facility manager has: which rooms nobody can reach, how several robots share one lift, where visitors queue and where signs help.
 
-While walking through a route, match the numbered circle at the end of the highlighted leg to **Next point**. Select the instruction to advance. The marker previews a planned turn or floor change and does not track your position.
+While walking through a route, match the numbered circle at the end of the highlighted leg to **Next point**. Check the floor and the room label at the turn, then select the instruction to advance. If the surroundings differ, compare the floor and posted signs. Ambiguous or unnamed locations show only the floor. The marker previews a planned turn or floor change and does not track your position.
 
-강조된 보행 구간 끝의 원 번호를 **다음 지점**과 맞춰 보세요. 안내를 누르면 다음 단계로 이동합니다. 번호는 계획된 경로의 지점을 표시하며 현재 위치를 추적하지 않습니다.
+지도에서 강조된 길 끝의 번호를 **다음 지점**과 맞춰 보세요. 예시에서는 1층 108 복도에서 왼쪽으로 꺾습니다. 주변이 다르면 층과 현장 표지판을 확인하세요. 공간 이름이 없거나 여러 공간이 겹치면 층만 표시합니다. 안내를 누르면 다음 단계로 넘어갑니다. 번호는 계획된 경로의 지점을 표시하며 현재 위치를 추적하지 않습니다.
 
-歩行区間の終点にある丸数字と **次の地点** を照らし合わせ、案内を押して次に進みます。番号は予定経路上の目印で、現在地は追跡しません。
+歩行区間の終点にある丸数字と **次の地点** を照らし合わせ、階数と場所を確認してから案内を押します。周囲の様子が違うときは階数と案内表示を確認してください。場所の名前がない場合や複数の空間が重なる場合は階数だけを表示します。番号は予定経路上の目印で、現在地は追跡しません。
 
 ![The way to a boardroom in a wheelchair. Door D24 is 0.80 m wide, so the route is 5 m longer.](docs/route.png)
 

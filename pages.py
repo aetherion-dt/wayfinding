@@ -19,7 +19,7 @@ from playwright.sync_api import sync_playwright
 import serve
 
 ROOT = Path(__file__).resolve().parent
-OUTPUT = ROOT / "output"
+OUTPUT = Path(os.environ.get("WAYFINDING_OUTPUT", ROOT / "output"))
 WIDTHS = (320, 390, 820, 1024, 1440)
 # Text under 14 px and targets under 40 px are hard to use on a phone.
 SMALL = """() => {

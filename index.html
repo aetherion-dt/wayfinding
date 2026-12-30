@@ -101,6 +101,13 @@
         color: var(--blue);
         border-color: currentColor;
       }
+      #routeCheck {
+        grid-column: 1 / -1;
+        text-align: center;
+        font-size: 14px;
+        color: var(--mut);
+      }
+      #preview { overflow-wrap: anywhere; }
       #preview span {
         background: #164574;
         color: white;
@@ -227,7 +234,7 @@
       </h1>
       <p
         class="lead"
-        data-ko="길이 없으면 막고 있는 문과 이유를 알려 줍니다."
+        data-ko="갈 수 있는 길이 없으면 어디서 왜 막혔는지 알려 드립니다."
         data-ja="通れないときは、妨げている扉と理由を示します。"
       >
         If there is no way, you see which door stops you.
@@ -263,7 +270,7 @@
           <div class="options">
             <label class="check"
               ><input id="outage" type="checkbox" /><span
-                data-ko="승강기 멈춤"
+                data-ko="승강기 운행 중단"
                 data-ja="エレベーター停止"
                 >Lift out of service</span
               ></label
@@ -292,7 +299,8 @@
               data-label="다음 안내|Next step|次の案内"
               data-icon="next"
             ></button>
-            <button type="button" id="preview" hidden></button>
+            <button type="button" id="preview" aria-describedby="routeCheck" hidden></button>
+            <span id="routeCheck" hidden></span>
           </div>
           <div id="legend" class="legend"></div>
         </section>
