@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { network } from "./building-core.js";
 import { roomAt } from "./mobility.js";
 import { unpack } from "./model-file.js";
-import { dispatch, floorFor, meetings, place, schedule } from "./fleet.js";
+import { cornerExperiment, dispatch, floorFor, meetings, place, schedule } from "./fleet.js";
 
 const g = network(unpack(JSON.parse(readFileSync("office.json"))));
 // By name, or by number where several rooms share a name.
@@ -355,4 +355,26 @@ test("closing D7 reroutes the same patrol without conflicts", () => {
   };
   assert.deepEqual(stats(before),[98,41,208]);
   assert.deepEqual(stats(after),[128,73,270]);
+});
+
+test("corner: grazing the wall remains occluded; visibility cannot change a reservation", () => {
+  for (const priority of ["free","A","B"]) {
+    const closed = cornerExperiment(priority);
+    const open = cornerExperiment(priority,false);
+    assert.equal(closed.first,2.5);
+    assert.equal(closed.frames.find(f=>f.t===2).visible,false);
+    assert.equal(open.first,0);
+    assert.deepEqual(closed.actors,open.actors);
+    assert.deepEqual(closed.frames.map(f=>f.points),open.frames.map(f=>f.points));
+    assert.equal(closed.conflicts,priority==="free"?1:0);
+    for (const [id,actor] of closed.actors.entries()) {
+      const yields = priority === (id===0?"B":"A");
+      assert.equal(actor.enter,yields?7:5);
+      assert.equal(actor.start,yields?4:null);
+      assert.equal(actor.wait,yields?2:0);
+      assert.deepEqual(closed.frames.find(f=>f.t===actor.enter).points[id],[0,0]);
+    }
+    assert.equal(closed.frames.filter(f=>f.points.every(p=>p.every(v=>v===0))).length,
+      priority==="free"?1:0);
+  }
 });

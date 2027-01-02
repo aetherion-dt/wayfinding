@@ -39,6 +39,14 @@ For a static host, `npm run build` copies the listed files and the licences of t
 | [Arrivals](docs/arrivals.md) | Will everyone be on time? | arrivals, desk, lifts, exit lanes | where 240 visitors wait, the queue at the exit, JSON |
 | [Signs](docs/signs.md) | Where do signs help? | a DXF or the sample | who gets lost with each placement, a 3D walk, JSON and GLB |
 
+**Blind crossing** · Open the crossing above the robot timetable in [Robots](robots.html?lang=en). Scrub to 2 s, remove the wall, then compare either priority with independent movement. Both robots start 5 m away at 1 m/s. The source is a synthetic 1 m grid in `fleet.js` using the existing scheduler and `geometry.js` segment test. Sight is sampled every 0.5 s and touching the wall counts as blocked. With the wall, first sight is at 2.5 s. Without priority both reach the centre at 5 s. Reserving the cell leaves one empty tick, so the second robot waits 2 s and crosses at 7 s. Visibility does not trigger braking or dispatch. This example is independent of the loaded building, has no sensor input and cannot establish real-world safety.
+
+**가려진 교차로** · 로봇 시간표 위의 교차로를 펼치고 2초에서 벽을 없애 보세요. 벽이 있으면 2.5초에 처음 서로 보입니다. 각자 이동하면 5초에 동시에 진입합니다. 순서를 미리 정하면 한 대가 2초 기다리고 7초에 통과합니다. 별도 합성 예시로, 시야에 따른 제동이나 실제 안전성을 평가하지 않습니다.
+
+**見通しの悪い交差点** · 運行表の上の交差点を開き、2秒の時点で壁を外してみてください。壁があると初めて互いに見えるのは2.5秒です。個別に進むと5秒で同時進入し、優先順を決めると後続は2秒待って7秒で通過します。独立した模擬例で、視認後の制動や実際の安全性は評価しません。
+
+Run `node --test fleet.test.js` and `python3 check_corner.py` to check the timing and controls.
+
 **Inspect a blocked crossing** · Close D7 and open **D7 detour** for patrol robot 3. Tap 1, D7 or 2 to locate the split, blocked crossing and rejoin. The inset follows the planned grid edges between shared nodes (6 m dashed before, 22 m solid after). The door marker is the midpoint of the crossed grid edge. It is a schematic, not a surveyed door coordinate. The first crossing must match a walk on the same floor with the same endpoints. Missing routes, repeated nodes or reversed joins suppress the inset.
 
 **D7 갈림길** · D7을 차단하고 3번 순찰에서 1, D7, 2를 눌러 갈림점과 막힌 문, 합류점을 확인하세요. 점선 6m와 실선 22m는 해당 구간만 비교한 값입니다. 문 표시는 통과하던 격자 변의 중앙입니다.
